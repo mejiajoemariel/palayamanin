@@ -5,8 +5,8 @@ define('APP_DIR', __DIR__);
 
 $configFile = APP_DIR . '/config.php';
 if (!is_file($configFile)) {
-    http_response_code(500);
-    exit('Setup needed: copy app/config.sample.php to app/config.php and enter your database details.');
+    require APP_DIR . '/install.php';
+    exit;
 }
 $GLOBALS['config'] = require $configFile;
 date_default_timezone_set($GLOBALS['config']['timezone'] ?? 'Asia/Manila');

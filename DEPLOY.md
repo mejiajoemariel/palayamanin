@@ -12,14 +12,14 @@ Kept on the server only, never in Git:
 ## One-time setup (hPanel → Websites → jmtechnologies.net → Advanced → GIT)
 
 1. Empty the folder `public_html/palayamanin` (it only holds Hostinger's default page). Don't touch other folders.
-2. Copy the **SSH key** shown on the GIT page and add it to the GitHub repo under Settings → Deploy keys (read only).
+2. Copy the **SSH key** shown on the GIT page. Add it on GitHub at https://github.com/mejiajoemariel/palayamanin/settings/keys/new and leave "Allow write access" unticked.
 3. Create the repository link:
    - Repository: `git@github.com:mejiajoemariel/palayamanin.git`
    - Branch: `main`
    - Install path: `palayamanin` (inside public_html)
 4. Click **Deploy**.
-5. Put `app/config.php` in `public_html/palayamanin/app/` with the database name, user and password.
+5. Open https://palayamanin.jmtechnologies.net. The first visit shows **Connect the database**. Enter the database name, user and password from hPanel → Databases. The app tests them and saves `app/config.php` on the server, never in Git. This page disappears once the file exists. It only accepts a database on the same server (localhost).
 6. Turn on **Auto deployment** and copy the webhook URL into GitHub under Settings → Webhooks (push events).
-7. Open https://palayamanin.jmtechnologies.net. On the first visit, the app creates its tables and asks you to create the owner account.
+7. Next, the app creates its tables and asks you to create the owner account.
 
 After that, every push to `main` updates the site. Your config and receipts stay as they are.
