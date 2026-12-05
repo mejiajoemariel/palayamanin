@@ -1,0 +1,138 @@
+<?php
+$id = get_int('id') ?? not_found();
+$c = get_cycle($id) ?? not_found();
+$tabs = ['summary' => 'Summary', 'calendar' => 'Calendar', 'checks' => 'Key Checks', 'expenses' => 'Expenses', 'workers' => 'Workers', 'harvest' => 'Harvest', 'sales' => 'Sales'];
+$tab = isset($tabs[$_GET['tab'] ?? '']) ? $_GET['tab'] : 'summary';
+$errors = [];
+
+if (is_post()) {
+    $action = (string)($_POST['action'] ?? '');
+    $back = url('cycle', ['id' => $id, 'tab' => $tab]);
+    switch ($action) {
+        case 'assign_worker':
+            $wid = post_int('worker_id'); $pct = post_num('share_pct');
+            $errors = require_fields(['Worker' => $wid, 'Share %' => $pct]);
+            if ($pct !== null && ($pct <= 0 || $pct > 100)) $errors[] = 'Share must be between 0 and 100%.';
+            if (!$errors) {
+                q('INSERT INTO cycle_workers (cycle_id, worker_id, share_pct, role) VALUES (?,?,?,?)
+                   ON DUPLICATE KEY UPDATE share_pct = VALUES(share_pct), role = VALUES(role)', [$id, $wid, $pct, post_str('role', 80)]);
+                flash('Worker share saved.'); redirect($back);
+            }
+            break;
+        case 'add_advance':
+            $row = [post_int('worker_id'), post_date('advance_date'), post_num('amount')];
+            $errors = require_fields(['Worker' => $row[0], 'Date' => $row[1], 'Amount' => $row[2]]);
+            if (!$errors) {
+                q('INSERT INTO cash_advances (cycle_id, worker_id, advance_date, amount, notes) VALUES (?,?,?,?,?)', [$id, ...$row, post_str('notes')]);
+                flash('Cash advance (bale) recorded.'); redirect($back);
+            }
+            break;
+        case 'add_payout':
+            $row = [post_int('worker_id'), post_date('payout_date'), post_num('palay_kg') ?? 0.0, post_num('cash_amount') ?? 0.0];
+            $errors = require_fields(['Worker' => $row[0], 'Date' => $row[1]]);
+            if ($row[2] <= 0 && $row[3] <= 0) $errors[] = 'Enter palay (kg), cash, or both.';
+            if (!$errors) {
+                q('INSERT INTO worker_payouts (cycle_id, worker_id, payout_date, palay_kg, cash_amount, notes) VALUES (?,?,?,?,?,?)', [$id, ...$row, post_str('notes')]);
+                flash('Share payout recorded.'); redirect($back);
+            }
+            break;
+        case 'add_harvest':
+            $row = [post_date('harvest_date'), post_num('area_harvested_ha'), post_num('cavans'), post_num('kg_per_cavan') ?? 50.0, post_num('moisture_pct')];
+            $errors = require_fields(['Harvest date' => $row[0], 'Cavans' => $row[2]]);
+            if (!$errors) {
+                q('INSERT INTO harvests (cycle_id, harvest_date, area_harvested_ha, cavans, kg_per_cavan, moisture_pct, notes) VALUES (?,?,?,?,?,?,?)', [$id, ...$row, post_str('notes')]);
+                if ($c['status'] === 'Active') q("UPDATE crop_cycles SET status = 'Harvested' WHERE id = ?", [$id]);
+                flash('Harvest recorded.'); redirect($back);
+            }
+            break;
+        case 'add_sale':
+            $row = [post_date('sale_date'), post_str('buyer', 120), post_num('cavans'), post_num('kg_per_cavan') ?? 50.0, post_num('price_per_kg')];
+            $errors = require_fields(['Date' => $row[0], 'Buyer' => $row[1], 'Cavans' => $row[2], 'Price per kg' => $row[4]]);
+            if (!$errors) {
+                q('INSERT INTO sales (cycle_id, sale_date, buyer, cavans, kg_per_cavan, price_per_kg, notes) VALUES (?,?,?,?,?,?,?)', [$id, ...$row, post_str('notes')]);
+                $saleId = (int)db()->lastInsertId();
+                if (!empty($_POST['paid_now'])) {
+                    q('INSERT INTO payments (sale_id, payment_date, amount, method) VALUES (?,?,?,?)', [$saleId, $row[0], round($row[2] * $row[3] * $row[4], 2), post_str('method', 40) ?? 'Cash']);
+                }
+                flash('Sale recorded.'); redirect($back);
+            }
+            break;
+        case 'save_checks':
+            foreach (array_keys(KEY_CHECKS) as $k) {
+                $res = $_POST['kc'][$k]['result'] ?? '';
+                $res = in_array($res, ['met', 'not_met'], true) ? $res : null;
+                $meas = mb_substr(trim((string)($_POST['kc'][$k]['measured'] ?? '')), 0, 120) ?: null;
+                $notes = mb_substr(trim((string)($_POST['kc'][$k]['notes'] ?? '')), 0, 500) ?: null;
+                $d = (string)($_POST['kc'][$k]['checked_on'] ?? '');
+                $d = DateTime::createFromFormat('Y-m-d', $d) ? $d : null;
+                if ($res === null && $meas === null && $notes === null) { q('DELETE FROM key_check_results WHERE cycle_id = ? AND key_check = ?', [$id, $k]); continue; }
+                q('INSERT INTO key_check_results (cycle_id, key_check, result, measured, checked_on, notes) VALUES (?,?,?,?,?,?)
+                   ON DUPLICATE KEY UPDATE result = VALUES(result), measured = VALUES(measured), checked_on = VALUES(checked_on), notes = VALUES(notes)',
+                   [$id, $k, $res, $meas, $d ?? ($res ? date('Y-m-d') : null), $notes]);
+            }
+            flash('Key Checks saved.'); redirect($back);
+        case 'add_task':
+            $row = [post_str('title', 255), post_date('due_start'), post_date('due_end')];
+            $errors = require_fields(['Task' => $row[0], 'Date' => $row[1]]);
+            if (!$errors) {
+                $end = $row[2] && $row[2] >= $row[1] ? $row[2] : $row[1];
+                q('INSERT INTO cycle_tasks (cycle_id, stage, title, details, due_start, due_end, sort) VALUES (?,?,?,?,?,?,999)',
+                  [$id, post_str('stage', 40) ?? 'My task', $row[0], post_str('details', 2000), $row[1], $end]);
+                flash('Task added.'); redirect($back);
+            }
+            break;
+        case 'clear_overdue':
+            $n = q("UPDATE cycle_tasks SET status = 'done', done_on = CURDATE(), notes = COALESCE(notes, 'Marked done in bulk') WHERE cycle_id = ? AND status = 'pending' AND due_end < CURDATE()", [$id])->rowCount();
+            flash("$n overdue tasks marked done."); redirect($back);
+        case 'sync_tasks':
+            $n = sync_tasks($id);
+            flash("Calendar updated ($n tasks rebuilt from the current dates)."); redirect($back);
+        case 'add_payment':
+            $saleId = post_int('sale_id');
+            $sale = $saleId ? one('SELECT id FROM sales WHERE id = ? AND cycle_id = ?', [$saleId, $id]) : null;
+            $row = [post_date('payment_date'), post_num('amount')];
+            $errors = require_fields(['Sale' => $sale ? 1 : null, 'Date' => $row[0], 'Amount' => $row[1]]);
+            if (!$errors) {
+                q('INSERT INTO payments (sale_id, payment_date, amount, method, notes) VALUES (?,?,?,?,?)', [$saleId, ...$row, post_str('method', 40), post_str('notes')]);
+                flash('Payment recorded.'); redirect($back);
+            }
+            break;
+    }
+}
+
+$s = cycle_summary($id);
+$data = compact('c', 's', 'tabs', 'tab', 'errors', 'id');
+if ($tab === 'expenses') {
+    $data['rows'] = all('SELECT e.*, a.amount AS share_amount, (SELECT COUNT(*) FROM expense_allocations x WHERE x.expense_id = e.id) AS splits
+        FROM expense_allocations a JOIN expenses e ON e.id = a.expense_id WHERE a.cycle_id = ? ORDER BY e.expense_date DESC, e.id DESC', [$id]);
+}
+if ($tab === 'workers') {
+    $data['allWorkers'] = all('SELECT id, name FROM workers WHERE active = 1 ORDER BY name');
+    $data['advances'] = all('SELECT a.*, w.name FROM cash_advances a JOIN workers w ON w.id = a.worker_id WHERE a.cycle_id = ? ORDER BY a.advance_date DESC', [$id]);
+    $data['payouts'] = all('SELECT p.*, w.name FROM worker_payouts p JOIN workers w ON w.id = p.worker_id WHERE p.cycle_id = ? ORDER BY p.payout_date DESC', [$id]);
+}
+if ($tab === 'calendar') {
+    $data['stages'] = crop_stages($c);
+    $data['anchors'] = crop_anchors($c);
+    $data['tasks'] = all('SELECT * FROM cycle_tasks WHERE cycle_id = ? ORDER BY due_start, sort, id', [$id]);
+}
+if ($tab === 'checks') {
+    $data['kc'] = [];
+    foreach (all('SELECT * FROM key_check_results WHERE cycle_id = ?', [$id]) as $r) $data['kc'][(int)$r['key_check']] = $r;
+    $data['kcTasks'] = [];
+    foreach (all("SELECT key_check, title, due_start, due_end, status FROM cycle_tasks WHERE cycle_id = ? AND key_check IS NOT NULL AND code NOT LIKE 'scout_%' ORDER BY due_start", [$id]) as $t) $data['kcTasks'][(int)$t['key_check']][] = $t;
+}
+if ($tab === 'summary') {
+    $data['due'] = due_tasks(7, $id);
+    $data['stage'] = current_stage($c);
+    $data['kcMet'] = (int)val("SELECT COUNT(*) FROM key_check_results WHERE cycle_id = ? AND result = 'met'", [$id]);
+}
+if ($tab === 'harvest') {
+    $data['harvests'] = all('SELECT * FROM harvests WHERE cycle_id = ? ORDER BY harvest_date', [$id]);
+}
+if ($tab === 'sales') {
+    $data['sales'] = all('SELECT s.*, ROUND(s.cavans*s.kg_per_cavan*s.price_per_kg, 2) AS total,
+        (SELECT COALESCE(SUM(amount),0) FROM payments p WHERE p.sale_id = s.id) AS paid FROM sales s WHERE s.cycle_id = ? ORDER BY s.sale_date', [$id]);
+    $data['payments'] = all('SELECT p.*, s.buyer, s.sale_date FROM payments p JOIN sales s ON s.id = p.sale_id WHERE s.cycle_id = ? ORDER BY p.payment_date DESC', [$id]);
+}
+render('cycle', $data, $c['season'] . ' ' . $c['year'] . ' · ' . $c['parcel_name']);

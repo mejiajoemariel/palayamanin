@@ -1,0 +1,6 @@
+# Secrets and user data stay on the server only
+app/config.php
+storage/uploads/*
+!storage/uploads/.keep
+*.log
+.DS_Store

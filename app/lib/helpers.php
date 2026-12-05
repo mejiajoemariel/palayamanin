@@ -1,0 +1,164 @@
+<?php
+declare(strict_types=1);
+
+const STAGES = [
+    'Land preparation',
+    'Seeds and crop establishment',
+    'Crop care',
+    'Harvest and threshing',
+    'Postharvest and selling',
+    'General / overhead',
+];
+const CATEGORIES = [
+    'Seeds', 'Labor (cash wages)', 'Machine rental', 'Fertilizer', 'Pesticide / herbicide / molluscicide',
+    'Irrigation fee / fuel', 'Harvester / thresher fee', 'Sacks, hauling, drying', 'Land rent', 'Food for workers', 'Other',
+];
+const IRRIGATION = ['Irrigated (NIA / communal)', 'Pump / shallow tube well', 'Rainfed', 'Other'];
+const METHODS = ['Transplanted', 'Direct seeded (wet)', 'Direct seeded (dry)'];
+const PAY_METHODS = ['Cash', 'GCash / Maya', 'Bank transfer', 'Check'];
+
+function config(string $key): mixed { return $GLOBALS['config'][$key] ?? null; }
+
+function db(): PDO {
+    static $pdo = null;
+    if ($pdo === null) {
+        $dsn = 'mysql:host=' . config('db_host') . ';dbname=' . config('db_name') . ';charset=utf8mb4';
+        $pdo = new PDO($dsn, config('db_user'), config('db_pass'), [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false,
+        ]);
+    }
+    return $pdo;
+}
+function q(string $sql, array $params = []): PDOStatement { $s = db()->prepare($sql); $s->execute($params); return $s; }
+function all(string $sql, array $params = []): array { return q($sql, $params)->fetchAll(); }
+function one(string $sql, array $params = []): ?array { $r = q($sql, $params)->fetch(); return $r === false ? null : $r; }
+function val(string $sql, array $params = []): mixed { $r = q($sql, $params)->fetchColumn(); return $r === false ? null : $r; }
+
+function h(mixed $v): string { return htmlspecialchars((string)($v ?? ''), ENT_QUOTES, 'UTF-8'); }
+function peso(mixed $n, int $dec = 2): string { $n = (float)$n; return ($n < 0 ? '-₱' : '₱') . number_format(abs($n), $dec); }
+function num(mixed $n, int $dec = 2): string { return number_format((float)$n, $dec); }
+function dmy(?string $d): string { return $d ? date('M j, Y', strtotime($d)) : ''; }
+function url(string $page, array $params = []): string { return '?' . http_build_query(['p' => $page] + $params); }
+function redirect(string $to): never { header('Location: ' . $to); exit; }
+
+function flash(?string $msg = null, string $type = 'ok'): ?array {
+    if ($msg !== null) { $_SESSION['flash'] = ['msg' => $msg, 'type' => $type]; return null; }
+    $f = $_SESSION['flash'] ?? null; unset($_SESSION['flash']); return $f;
+}
+
+function csrf_token(): string {
+    if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(32));
+    return $_SESSION['csrf'];
+}
+function csrf_field(): string { return '<input type="hidden" name="_csrf" value="' . h(csrf_token()) . '">'; }
+function check_csrf(): void {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+    $t = $_POST['_csrf'] ?? '';
+    if (!is_string($t) || !hash_equals(csrf_token(), $t)) {
+        http_response_code(400);
+        exit('This form expired. Go back, reload the page and try again.');
+    }
+}
+function is_post(): bool { return $_SERVER['REQUEST_METHOD'] === 'POST'; }
+
+function post_str(string $k, int $max = 255): ?string {
+    $v = trim((string)($_POST[$k] ?? ''));
+    return $v === '' ? null : mb_substr($v, 0, $max);
+}
+function post_num(string $k): ?float {
+    $v = str_replace([',', '₱', ' '], '', (string)($_POST[$k] ?? ''));
+    return ($v === '' || !is_numeric($v)) ? null : (float)$v;
+}
+function post_int(string $k): ?int { $v = $_POST[$k] ?? ''; return ctype_digit((string)$v) ? (int)$v : null; }
+function post_date(string $k): ?string {
+    $v = (string)($_POST[$k] ?? '');
+    $d = DateTime::createFromFormat('Y-m-d', $v);
+    return ($d && $d->format('Y-m-d') === $v) ? $v : null;
+}
+function get_int(string $k): ?int { $v = $_GET[$k] ?? ''; return ctype_digit((string)$v) ? (int)$v : null; }
+
+/** Collects validation errors; render them above the form. */
+function require_fields(array $fields): array {
+    $errors = [];
+    foreach ($fields as $label => $value) if ($value === null || $value === '') $errors[] = "$label is required.";
+    return $errors;
+}
+
+function current_user(): ?array {
+    if (empty($_SESSION['uid'])) return null;
+    static $u = null;
+    return $u ??= one('SELECT id, username FROM users WHERE id = ?', [$_SESSION['uid']]);
+}
+
+function render(string $view, array $vars = [], string $title = ''): void {
+    $flash = flash();
+    $content = (static function (string $__view, array $__vars): string {
+        extract($__vars, EXTR_SKIP);
+        ob_start();
+        require APP_DIR . '/views/' . $__view . '.php';
+        return (string)ob_get_clean();
+    })($view, $vars);
+    require APP_DIR . '/views/layout.php';
+}
+
+function opts(array $items, mixed $selected, bool $assoc = false): string {
+    $out = '';
+    foreach ($items as $k => $label) {
+        $v = $assoc ? $k : $label;
+        $out .= '<option value="' . h($v) . '"' . ((string)$v === (string)$selected ? ' selected' : '') . '>' . h($label) . '</option>';
+    }
+    return $out;
+}
+
+function cycle_label(array $c): string {
+    return $c['season'] . ' ' . $c['year'] . ' · ' . ($c['parcel_name'] ?? '') . ($c['variety'] ? ' · ' . $c['variety'] : '');
+}
+function cycles_list(bool $activeOnly = false): array {
+    return all('SELECT c.*, p.name AS parcel_name, f.name AS farm_name FROM crop_cycles c
+        JOIN parcels p ON p.id = c.parcel_id JOIN farms f ON f.id = p.farm_id '
+        . ($activeOnly ? "WHERE c.status <> 'Closed' " : '') .
+        'ORDER BY c.year DESC, c.season, p.name');
+}
+function get_cycle(int $id): ?array {
+    return one('SELECT c.*, p.name AS parcel_name, p.area_ha AS parcel_area, f.name AS farm_name FROM crop_cycles c
+        JOIN parcels p ON p.id = c.parcel_id JOIN farms f ON f.id = p.farm_id WHERE c.id = ?', [$id]);
+}
+function is_transplanted(array $c): bool { return str_starts_with((string)($c['planting_method'] ?? ''), 'Transplanted'); }
+
+/**
+ * Crop age for a cycle. Transplanted: days after transplanting (DAT). Direct seeded: days after sowing (DAS).
+ * Expected harvest counts maturity days from sowing. For a transplanted crop without a seedbed sowing date,
+ * sowing is estimated as 21 days before transplanting (typical seedling age) and the result is marked as an estimate.
+ */
+function crop_age(array $c, ?string $today = null): ?array {
+    if (empty($c['planting_date'])) return null;
+    $today ??= date('Y-m-d');
+    $diff = fn(string $a, string $b) => (int)round((strtotime($b) - strtotime($a)) / 86400);
+    $tp = is_transplanted($c);
+    $days = $diff($c['planting_date'], $today);
+    $estimated = false;
+    if (!$tp) $sow = $c['planting_date'];
+    elseif (!empty($c['sowing_date'])) $sow = $c['sowing_date'];
+    else { $sow = date('Y-m-d', strtotime($c['planting_date'] . ' -21 days')); $estimated = true; }
+    $das = $diff($sow, $today);
+    $mat = (int)($c['maturity_days'] ?? 0);
+    return [
+        'days' => $days, 'unit' => $tp ? 'DAT' : 'DAS', 'long' => $tp ? 'days after transplanting' : 'days after sowing',
+        'das' => $das, 'das_known' => !$estimated, 'transplanted' => $tp,
+        'harvest_date' => $mat ? date('Y-m-d', strtotime($sow . " +$mat days")) : null,
+        'days_to_harvest' => $mat ? $mat - $das : null, 'pct' => $mat ? max(0, min(100, $das / $mat * 100)) : null,
+        'estimated' => $estimated,
+    ];
+}
+
+/** Short HTML badge like "45 DAT". */
+function age_badge(array $c): string {
+    $a = crop_age($c);
+    if (!$a || ($c['status'] ?? 'Active') !== 'Active') return '';
+    if ($a['days'] < 0) return '<span class="age-badge soon">' . ($a['transplanted'] ? 'Transplant' : 'Sowing') . ' in ' . -$a['days'] . ' d</span>';
+    return '<span class="age-badge" title="' . h($a['long']) . '"><b>' . $a['days'] . '</b> ' . $a['unit'] . '</span>';
+}
+
+function not_found(): never { http_response_code(404); render('message', ['heading' => 'Not found', 'text' => 'That record does not exist or was deleted.'], 'Not found'); exit; }

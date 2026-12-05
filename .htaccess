@@ -1,0 +1,15 @@
+# Palay Farm Diary (Git deploy: the whole repo is the web root, so private folders are blocked here)
+Options -Indexes
+DirectoryIndex index.php
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+</IfModule>
+RewriteEngine On
+# Always use https (the subdomain has SSL)
+RewriteCond %{HTTPS} off
+RewriteCond %{HTTP:X-Forwarded-Proto} !https
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+# Never serve the program, config, receipts, database files or git data
+RewriteRule ^(app|storage|database|\.git)(/|$) - [F,L]
+RewriteRule (^|/)\.(?!well-known) - [F,L]
+RewriteRule \.(md|sql|sample\.php|log)$ - [F,L]
