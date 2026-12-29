@@ -9,7 +9,7 @@ foreach ([__DIR__ . '/app', __DIR__ . '/../app', __DIR__ . '/../../palayamanin-a
 if (!defined('APP_DIR')) { http_response_code(500); exit('Setup needed: the app folder was not found next to the website folder.'); }
 
 $routes = [
-    'login' => 'login', 'logout' => 'logout', 'setup' => 'setup', 'settings' => 'settings',
+    'login' => 'login', 'logout' => 'logout', 'signup' => 'signup', 'forgot' => 'forgot', 'reset' => 'reset', 'accounts' => 'accounts', 'setup' => 'setup', 'settings' => 'settings',
     'dashboard' => 'dashboard',
     'farms' => 'farms', 'farm_edit' => 'farm_edit', 'parcel_edit' => 'parcel_edit',
     'cycles' => 'cycles', 'cycle_edit' => 'cycle_edit', 'cycle' => 'cycle',
@@ -18,7 +18,7 @@ $routes = [
     'report' => 'report', 'tasks' => 'tasks', 'task' => 'task', 'more' => 'more', 'delete' => 'delete', 'quick' => 'quick', 'ping' => 'ping',
     'diary' => 'diary', 'diary_edit' => 'diary_edit', 'diary_entry' => 'diary_entry', 'photos' => 'photos', 'photo' => 'photo', 'guide' => 'guide',
 ];
-$public = ['login', 'setup', 'ping'];
+$public = ['login', 'signup', 'forgot', 'reset', 'setup', 'ping'];
 
 $page = (string)($_GET['p'] ?? 'dashboard');
 if (!isset($routes[$page])) $page = 'dashboard';
@@ -27,6 +27,10 @@ try {
     // First run: create the tables if the database is still empty (same as importing database/schema.sql).
     if (!val("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'users'")) {
         run_sql_file('schema.sql');
+    }
+    if (!accounts_ready()) {
+        http_response_code(503);
+        exit('The app is being updated. Your records are safe. Try again in a few minutes.');
     }
     $hasOwner = (int)val('SELECT COUNT(*) FROM users') > 0;
 } catch (PDOException $e) {

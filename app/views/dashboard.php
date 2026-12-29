@@ -1,4 +1,4 @@
-<h1>Magandang araw<?= current_user() ? ', ' . h(current_user()['username']) : '' ?></h1>
+<h1>Magandang araw<?= current_user() ? ', ' . h(current_user()['name'] ?: current_user()['username']) : '' ?></h1>
 
 <?php if (!$setup['cycle']): ?>
   <section class="card setup">

@@ -23,6 +23,21 @@
       .then(function (r) { clearTimeout(t); return r; });
   }
 
+  // --- Accounts sharing one device ---
+  var me = document.body.getAttribute('data-user');
+  function sameName(a, b) { return String(a || '').toLowerCase() === String(b || '').toLowerCase(); }
+  // Entries saved before there were accounts have no name; they belong to the first account, the admin.
+  function mine(row) { return row.user ? sameName(row.user, me) : document.body.hasAttribute('data-admin'); }
+  if (me && !savedCopy && !sameName(store('palay-user'), me)) { clearCopies(); store('palay-user', me); }
+  // Logging in as someone else: remove the last person's saved pages first, so weak signal can't show them.
+  var auth = document.querySelector('form[data-auth]');
+  if (auth) auth.addEventListener('submit', function (e) {
+    if (e.defaultPrevented || (auth.username && sameName(auth.username.value, store('palay-user')))) return;
+    e.preventDefault();
+    var go = function () { HTMLFormElement.prototype.submit.call(auth); };
+    Promise.race([clearCopies(), new Promise(function (r) { setTimeout(r, 1500); })]).then(go, go);
+  });
+
   // --- Saved copies ---
   if (new URLSearchParams(location.search).has('out')) clearCopies();
   navigator.serviceWorker.register('sw.js').then(function () {
@@ -52,7 +67,7 @@
   function field(row, name) { var f = row.fields.filter(function (x) { return x.name === name; })[0]; return f ? f.value : ''; }
 
   function pack(form, uuid) {
-    var row = { uuid: uuid, savedAt: Date.now(), fields: [] }, jobs = [];
+    var row = { uuid: uuid, user: me, savedAt: Date.now(), fields: [] }, jobs = [];
     new FormData(form).forEach(function (v, k) {
       if (k === '_csrf' || k === 'client_uuid') return;
       if (typeof v === 'string') { row.fields.push({ name: k, value: v }); return; }
@@ -77,9 +92,10 @@
     if (sending) return Promise.resolve();
     sending = true;
     return waiting().then(function (rows) {
+      rows = rows.filter(mine);
       if (!rows.length || !loggedIn) return;
       return ping().then(function (p) {
-        if (!p || !p.in) return;
+        if (!p || !p.in || !sameName(p.user, me)) return;
         return rows.reduce(function (chain, row) {
           return chain.then(function () { return send(row, p.csrf); }).then(function (r) {
             if (r.ok) { sent++; store('palay-warm', '0'); return drop(row.uuid); }
@@ -96,12 +112,15 @@
   function showWaiting() {
     return waiting().then(function (rows) {
       bar.textContent = '';
-      bar.hidden = !rows.length && !sent;
+      var others = loggedIn ? rows.length : 0;
+      if (loggedIn) { rows = rows.filter(mine); others -= rows.length; }
+      bar.hidden = !rows.length && !sent && !others;
       if (sent) {
         var ok = el('div', { 'class': 'flash ok' }, sent + (sent === 1 ? ' expense' : ' expenses') + ' saved without signal ' + (sent === 1 ? 'was' : 'were') + ' sent. ');
         ok.appendChild(el('a', { href: '?p=expenses' }, 'See expenses'));
         bar.appendChild(ok);
       }
+      if (others) bar.appendChild(el('div', { 'class': 'flash warn' }, others + (others === 1 ? ' expense' : ' expenses') + ' saved by another account on this device. Log in to that account to send.'));
       if (!rows.length) return;
       var head = rows.length + (rows.length === 1 ? ' expense' : ' expenses') + ' waiting on this device';
       if (!loggedIn) { bar.appendChild(el('div', { 'class': 'flash warn' }, head + '. Log in to send.')); return; }
@@ -186,7 +205,7 @@
     form.setAttribute('data-busy', '');
     var btn = e.submitter, isLogout = /[?&]p=logout\b/.test(form.action);
     (isLogout ? clearCopies() : Promise.resolve()).then(ping).then(function (p) {
-      if (p && (p.in || isLogout)) {
+      if (p && ((p.in && sameName(p.user, me)) || isLogout)) {
         form.querySelector('[name="_csrf"]').value = p.csrf; // a saved copy holds an old one
         if (btn && btn.name) form.appendChild(el('input', { type: 'hidden', name: btn.name, value: btn.value, 'data-btn': '' }));
         HTMLFormElement.prototype.submit.call(form);
@@ -195,6 +214,7 @@
       form.removeAttribute('data-busy');
       if (form === exp) return keepForLater(form);
       if (isLogout) say(form, 'warn', 'Saved copies were removed from this device. There is no signal, so tap Log out again later to finish.');
+      else if (p && p.in) say(form, 'err', 'You are now logged in as another account, so this was not saved.', '?p=dashboard', 'Go to home');
       else if (p) say(form, 'err', 'You were logged out, so this was not saved.', '?p=login', 'Log in');
       else say(form, 'err', 'No signal, so this was not saved. Keep this page open and try again.');
     });

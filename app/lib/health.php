@@ -235,7 +235,7 @@ function diary_list(string $where = '1=1', array $params = [], string $tail = 'O
             (SELECT COUNT(*) FROM treatments t WHERE t.diary_id = d.id) AS treat_count,
             (SELECT COUNT(*) FROM photos ph WHERE ph.diary_id = d.id) AS photo_count
         FROM diary_entries d JOIN crop_cycles c ON c.id = d.cycle_id JOIN parcels p ON p.id = c.parcel_id JOIN farms f ON f.id = p.farm_id
-        WHERE $where $tail", $params);
+        WHERE f.user_id = ? AND ($where) $tail", [uid(), ...$params]);
     if (!$rows) return [];
     $last = [];
     foreach (all('SELECT * FROM diary_checks WHERE diary_id IN (' . implode(',', array_map(fn($r) => (int)$r['id'], $rows)) . ') ORDER BY check_date, id') as $k) $last[$k['diary_id']] = $k;

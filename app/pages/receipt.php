@@ -1,7 +1,7 @@
 <?php
 // Serves a receipt from storage/uploads (outside the public folder) only to the logged-in owner.
 $id = get_int('id') ?? not_found();
-$file = val('SELECT receipt_file FROM expenses WHERE id = ?', [$id]);
+$file = own_row('expenses', $id)['receipt_file'] ?? null;
 if (!$file) not_found();
 $path = config('upload_dir') . '/' . basename((string)$file);
 if (!is_file($path)) not_found();
@@ -11,4 +11,5 @@ header('Content-Type: ' . ($types[$ext] ?? 'application/octet-stream'));
 header('Content-Length: ' . filesize($path));
 header('Content-Disposition: inline; filename="receipt-' . $id . '.' . $ext . '"');
 header('Cache-Control: private, max-age=3600');
+header('Vary: Cookie'); // never reuse it for another login on the same device
 readfile($path);

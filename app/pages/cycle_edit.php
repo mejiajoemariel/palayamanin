@@ -1,12 +1,12 @@
 <?php
 $id = get_int('id');
-$parcels = all('SELECT p.id, f.name AS farm, p.name, p.area_ha FROM parcels p JOIN farms f ON f.id = p.farm_id ORDER BY f.name, p.name');
+$parcels = all('SELECT p.id, f.name AS farm, p.name, p.area_ha FROM parcels p JOIN farms f ON f.id = p.farm_id WHERE f.user_id = ? ORDER BY f.name, p.name', [uid()]);
 foreach ($parcels as &$p) $p['label'] = $p['farm'] . ' · ' . $p['name'] . ' (' . (float)$p['area_ha'] . ' ha)';
 unset($p);
 if (!$parcels) { flash('Add a parcel first.', 'err'); redirect(url('farms')); }
 
 if ($id) {
-    $c = one('SELECT * FROM crop_cycles WHERE id = ?', [$id]) ?? not_found();
+    $c = own_row('crop_cycles', $id) ?? not_found();
 } else {
     $m = (int)date('n');
     $pid = get_int('parcel_id') ?? (int)$parcels[0]['id'];
@@ -28,6 +28,7 @@ if (is_post()) {
         'status' => in_array($_POST['status'] ?? '', ['Active', 'Harvested', 'Closed'], true) ? $_POST['status'] : 'Active',
         'notes' => post_str('notes', 2000),
     ];
+    if (!own_row('parcels', $c['parcel_id'])) $c['parcel_id'] = null;
     $errors = require_fields(['Parcel' => $c['parcel_id'], 'Season' => $c['season'], 'Year' => $c['year'], 'Area planted' => $c['area_ha']]);
     if ($c['area_ha'] !== null && $c['area_ha'] <= 0) $errors[] = 'Area planted must be more than 0.';
     if (!is_transplanted($c)) $c['sowing_date'] = null; // direct seeded: the planting date is the sowing date

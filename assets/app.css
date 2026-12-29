@@ -153,6 +153,11 @@ form.inline { display: inline; }
 .no-nav .page { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
 .auth { width: 100%; max-width: 400px; }
 
+.auth-links { margin: 14px 0 0; }
+.agree { flex-direction: row; align-items: flex-start; gap: 10px; font-weight: 400; }
+.agree input { width: 20px; height: 20px; min-height: 0; flex: none; margin: 0; }
+.hp { position: absolute; left: -9999px; }
+
 /* Setup steps */
 .steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
 .steps li.done { color: var(--muted); text-decoration: line-through; }

@@ -1,5 +1,5 @@
 <?php
-$years = array_column(all('SELECT DISTINCT year FROM crop_cycles ORDER BY year DESC'), 'year');
+$years = array_column(all('SELECT DISTINCT t.year FROM crop_cycles t ' . OWNED['crop_cycles'] . ' WHERE o.user_id = ? ORDER BY t.year DESC', [uid()]), 'year');
 $year = get_int('year');
 $rows = [];
 foreach (cycles_list(false) as $c) {

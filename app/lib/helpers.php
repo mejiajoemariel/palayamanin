@@ -89,7 +89,15 @@ function require_fields(array $fields): array {
 function current_user(): ?array {
     if (empty($_SESSION['uid'])) return null;
     static $u = null;
-    return $u ??= one('SELECT id, username FROM users WHERE id = ?', [$_SESSION['uid']]);
+    if ($u === null) {
+        $r = one("SELECT id, username, name, is_admin, password_hash FROM users WHERE id = ? AND status = 'active'", [$_SESSION['uid']]);
+        // A changed password ends every other login.
+        $_SESSION['pw'] ??= $r ? hash('sha256', $r['password_hash']) : '';
+        if (!$r || !hash_equals($_SESSION['pw'], hash('sha256', $r['password_hash']))) { unset($_SESSION['uid'], $_SESSION['pw']); return null; }
+        unset($r['password_hash']);
+        $u = $r;
+    }
+    return $u;
 }
 
 function render(string $view, array $vars = [], string $title = ''): void {
@@ -118,13 +126,13 @@ function cycle_label(array $c): string {
 }
 function cycles_list(bool $activeOnly = false): array {
     return all('SELECT c.*, p.name AS parcel_name, f.name AS farm_name FROM crop_cycles c
-        JOIN parcels p ON p.id = c.parcel_id JOIN farms f ON f.id = p.farm_id '
-        . ($activeOnly ? "WHERE c.status <> 'Closed' " : '') .
-        'ORDER BY c.year DESC, c.season, p.name');
+        JOIN parcels p ON p.id = c.parcel_id JOIN farms f ON f.id = p.farm_id WHERE f.user_id = ? '
+        . ($activeOnly ? "AND c.status <> 'Closed' " : '') .
+        'ORDER BY c.year DESC, c.season, p.name', [uid()]);
 }
 function get_cycle(int $id): ?array {
     return one('SELECT c.*, p.name AS parcel_name, p.area_ha AS parcel_area, f.name AS farm_name FROM crop_cycles c
-        JOIN parcels p ON p.id = c.parcel_id JOIN farms f ON f.id = p.farm_id WHERE c.id = ?', [$id]);
+        JOIN parcels p ON p.id = c.parcel_id JOIN farms f ON f.id = p.farm_id WHERE c.id = ? AND f.user_id = ?', [$id, uid()]);
 }
 function is_transplanted(array $c): bool { return str_starts_with((string)($c['planting_method'] ?? ''), 'Transplanted'); }
 

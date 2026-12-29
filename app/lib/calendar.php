@@ -93,12 +93,12 @@ function task_templates(array $c): array {
         ['count_tp', 'Crop establishment', 'Count hills per m² (Key Check 4): 3 spots on a diagonal, 1×1 m', 'plant', 10, 10, 'tp', 4, 'PC'],
         ['count_ds', 'Crop establishment', 'Count plants per m² (Key Check 4): 3 spots, 0.5×0.5 m, count × 4', 'plant', 15, 18, 'ds', 4, 'PC'],
         // Fertilizer (abono): JM's protocol for transplanted rice
-        ['fert1_tp', 'Fertilizer', 'Basal fertilizer: 14-14-14, no urea yet', 'plant', 0, 14, 'tp', 5, 'Your abono protocol', 'Check leaf color first with the LCC: pale = apply, dark green = skip or reduce.', ['14-14-14' => 5]],
-        ['fert2_tp', 'Fertilizer', 'Active tillering: Urea 46-0-0. Keep water at 1–2 cm only', 'plant', 28, 32, 'tp', 5, 'Your abono protocol', 'Check leaf color first with the LCC: pale = apply, dark green = skip or reduce.', ['Urea 46-0-0' => 2.5]],
-        ['fert3_tp', 'Fertilizer', 'Panicle initiation: Urea 46-0-0 and Muriate of potash 0-0-60. Last fertilizer, none after this', 'plant', 43, 47, 'tp', 5, 'Your abono protocol', 'Check leaf color first with the LCC: pale = apply, dark green = skip or reduce.', ['Urea 46-0-0' => 2, '0-0-60' => 1]],
+        ['fert1_tp', 'Fertilizer', 'Basal fertilizer: 14-14-14, no urea yet', 'plant', 0, 14, 'tp', 5, 'Isabela farmer protocol', 'Check leaf color first with the LCC: pale = apply, dark green = skip or reduce.', ['14-14-14' => 5]],
+        ['fert2_tp', 'Fertilizer', 'Active tillering: Urea 46-0-0. Keep water at 1–2 cm only', 'plant', 28, 32, 'tp', 5, 'Isabela farmer protocol', 'Check leaf color first with the LCC: pale = apply, dark green = skip or reduce.', ['Urea 46-0-0' => 2.5]],
+        ['fert3_tp', 'Fertilizer', 'Panicle initiation: Urea 46-0-0 and Muriate of potash 0-0-60. Last fertilizer, none after this', 'plant', 43, 47, 'tp', 5, 'Isabela farmer protocol', 'Check leaf color first with the LCC: pale = apply, dark green = skip or reduce.', ['Urea 46-0-0' => 2, '0-0-60' => 1]],
         // Direct seeded: PalayCheck timing, same amounts as the transplanted protocol (guess; confirm with your technician)
-        ['fert1_ds', 'Fertilizer', 'First fertilizer: 14-14-14, no urea yet', 'plant', 7, 10, 'ds', 5, 'PC timing (amounts est.)', 'Check leaf color first with the LCC. Amounts copied from your transplanted protocol; confirm for direct seeding.', ['14-14-14' => 5]],
-        ['fert2_ds', 'Fertilizer', 'Tillering: Urea 46-0-0', 'plant', 30, 35, 'ds', 5, 'PC timing (est.)', 'Check leaf color first with the LCC. Amounts copied from your transplanted protocol; confirm for direct seeding.', ['Urea 46-0-0' => 2.5]],
+        ['fert1_ds', 'Fertilizer', 'First fertilizer: 14-14-14, no urea yet', 'plant', 7, 10, 'ds', 5, 'PC timing (amounts est.)', 'Check leaf color first with the LCC. Amounts copied from the transplanted protocol; confirm for direct seeding.', ['14-14-14' => 5]],
+        ['fert2_ds', 'Fertilizer', 'Tillering: Urea 46-0-0', 'plant', 30, 35, 'ds', 5, 'PC timing (est.)', 'Check leaf color first with the LCC. Amounts copied from the transplanted protocol; confirm for direct seeding.', ['Urea 46-0-0' => 2.5]],
         ['fert3_ds', 'Fertilizer', 'Panicle initiation: Urea 46-0-0 and 0-0-60. Last fertilizer', 'pi', -7, 7, 'ds', 5, 'PC timing (amounts est.)', 'Check leaf color first with the LCC.', ['Urea 46-0-0' => 2, '0-0-60' => 1]],
         // Water and weeds
         ['water_tp', 'Water', 'From early tillering, keep 3–5 cm water (dry season: AWD if water is scarce)', 'plant', 14, 20, 'tp', 6, 'PC'],
@@ -173,11 +173,11 @@ function sync_tasks(int $cycleId): int {
 /** Pending tasks of current crops: overdue (up to 14 days) or starting within $days days. */
 function due_tasks(int $days = 7, ?int $cycleId = null): array {
     $sql = "SELECT t.*, c.season, c.year, p.name AS parcel_name, c.variety FROM cycle_tasks t
-        JOIN crop_cycles c ON c.id = t.cycle_id JOIN parcels p ON p.id = c.parcel_id
-        WHERE t.status = 'pending' AND c.status <> 'Closed' AND t.due_start <= ? AND t.due_end >= ? " . ($cycleId ? 'AND t.cycle_id = ? ' : '') .
+        JOIN crop_cycles c ON c.id = t.cycle_id JOIN parcels p ON p.id = c.parcel_id JOIN farms f ON f.id = p.farm_id
+        WHERE f.user_id = ? AND t.status = 'pending' AND c.status <> 'Closed' AND t.due_start <= ? AND t.due_end >= ? " . ($cycleId ? 'AND t.cycle_id = ? ' : '') .
         'ORDER BY t.due_end, t.due_start, t.sort';
     // Tasks overdue by more than 14 days stay on the crop's calendar but drop off reminders.
-    $params = [date('Y-m-d', strtotime("+$days days")), date('Y-m-d', strtotime('-14 days'))];
+    $params = [uid(), date('Y-m-d', strtotime("+$days days")), date('Y-m-d', strtotime('-14 days'))];
     if ($cycleId) $params[] = $cycleId;
     return all($sql, $params);
 }

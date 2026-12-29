@@ -1,11 +1,11 @@
 <?php
 $id = get_int('id');
 if ($id) {
-    $parcel = one('SELECT * FROM parcels WHERE id = ?', [$id]) ?? not_found();
+    $parcel = own_row('parcels', $id) ?? not_found();
 } else {
     $parcel = ['farm_id' => get_int('farm_id'), 'name' => '', 'area_ha' => '', 'soil_type' => '', 'irrigation' => IRRIGATION[0], 'location' => '', 'notes' => ''];
 }
-$farms = all('SELECT id, name FROM farms ORDER BY name');
+$farms = all('SELECT id, name FROM farms WHERE user_id = ? ORDER BY name', [uid()]);
 if (!$farms) { flash('Add a farm first.', 'err'); redirect(url('farm_edit')); }
 $errors = [];
 if (is_post()) {
@@ -14,6 +14,7 @@ if (is_post()) {
         'soil_type' => post_str('soil_type', 80), 'irrigation' => post_str('irrigation', 40),
         'location' => post_str('location'), 'notes' => post_str('notes', 2000),
     ];
+    if (!own_row('farms', $parcel['farm_id'])) $parcel['farm_id'] = null;
     $errors = require_fields(['Farm' => $parcel['farm_id'], 'Parcel name' => $parcel['name'], 'Area' => $parcel['area_ha']]);
     if ($parcel['area_ha'] !== null && ($parcel['area_ha'] <= 0 || $parcel['area_ha'] > 1000)) $errors[] = 'Area must be more than 0 hectares.';
     if (!$errors) {

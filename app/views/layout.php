@@ -38,7 +38,7 @@ $icon = fn(string $d) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Palay Diary">
 </head>
-<body class="<?= $user ? 'has-nav' : 'no-nav' ?>"<?php if ($user): ?> data-offline-pages="<?= h(json_encode(offline_pages())) ?>"<?php endif; ?>>
+<body class="<?= $user ? 'has-nav' : 'no-nav' ?>"<?php if ($user): ?> data-user="<?= h($user['username']) ?>"<?= $user['is_admin'] ? ' data-admin' : '' ?> data-offline-pages="<?= h(json_encode(offline_pages())) ?>"<?php endif; ?>>
 <?php if ($user): ?>
 <header class="topbar">
   <a class="brand" href="<?= url('dashboard') ?>">Palay <span>Farm Diary</span></a>
@@ -60,7 +60,7 @@ $icon = fn(string $d) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'
 </main>
 <?php if ($user): ?>
 <nav class="bottom-nav" aria-label="Main">
-  <?php $i = 0; $phoneActive = isset($phoneNav[$active]) ? $active : (in_array($active, ['diary', 'expenses', 'workers', 'report', 'farms', 'settings'], true) ? 'more' : $active);
+  <?php $i = 0; $phoneActive = isset($phoneNav[$active]) ? $active : (in_array($active, ['diary', 'expenses', 'workers', 'report', 'farms', 'settings', 'accounts'], true) ? 'more' : $active);
   foreach ($phoneNav as $k => [$label, $d]): ?>
     <?php if ($i++ === 2): ?>
       <a href="<?= url('quick') ?>" class="fab" aria-label="Record something">+</a>

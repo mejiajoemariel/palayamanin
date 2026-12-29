@@ -4,7 +4,7 @@ if (!is_post()) redirect(url('tasks'));
 $id = post_int('id');
 $backParam = (string)($_POST['back'] ?? '');
 $back = str_starts_with($backParam, '?p=') ? $backParam : url('tasks');
-$t = $id ? one('SELECT * FROM cycle_tasks WHERE id = ?', [$id]) : null;
+$t = own_row('cycle_tasks', $id);
 if (!$t) redirect($back);
 
 switch ((string)($_POST['do'] ?? '')) {
