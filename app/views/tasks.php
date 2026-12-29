@@ -15,4 +15,4 @@
 <?php else: ?>
   <ul class="tasks card"><?php $back = '?' . ($_SERVER['QUERY_STRING'] ?? 'p=tasks'); foreach ($tasks as $t) echo task_item($t, $back, true); ?></ul>
 <?php endif; ?>
-<p class="muted small">Tasks come from each crop's calendar (PalayCheck 2022 and an Isabela farmer's abono protocol). Tasks overdue by more than 2 weeks drop off this list but stay on the crop's Calendar tab. Add your own tasks there too.</p>
+<p class="muted small">Tasks come from each crop's calendar (PalayCheck 2022 and an Isabela farmer's abono protocol<?= array_filter($cycles, 'is_corn') ? ' for palay, DA guides for corn' : '' ?>). Tasks overdue by more than 2 weeks drop off this list but stay on the crop's Calendar tab. Add your own tasks there too.</p>

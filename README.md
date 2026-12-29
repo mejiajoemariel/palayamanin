@@ -1,6 +1,6 @@
-# Palay Farm Diary (Phases 1 to 3)
+# Palay Farm Diary (Phases 1 to 3, palay and corn)
 
-A private web app for one owner to track palay production: farms and parcels, crops per season, expenses (with receipts and split bills), workers' harvest shares and cash advances (bale), harvest, sales, payments and profit per hectare.
+A private web app for one owner to track palay and corn production: farms and parcels, crops per season, expenses (with receipts and split bills), workers' harvest shares and cash advances (bale), harvest, sales, payments and profit per hectare.
 
 Built with plain PHP 8 and MySQL, so it runs on Hostinger shared hosting with no extra tools.
 
@@ -81,6 +81,18 @@ Open each crop and click **Save** once to build its calendar.
 - **Pest and disease guide**: signs, limits, steps, and pesticide costs per hectare. Content is in `app/lib/health.php`.
 - **Database**: six new tables, created by the app itself on the first visit after the update (`database/migrate-004-phase3.sql`). Existing tables are not changed.
 - **Without signal**: the Monitoring and Diary tabs and the guide can be read. Saving entries and seeing photos needs signal.
+
+## Corn (yellow corn for feeds)
+
+- **Start a crop → Crop: Corn.** The Syngenta NK and Dekalb hybrids sold in the Philippines are in the variety list, with maturity days and plants per hectare from the companies' own pages. Any other hybrid can be typed in. All content is in `app/lib/corn.php`.
+- **Calendar**: crop age in days after planting (DAP), growth stages, and tasks from the DA Region 2 corn technoguide. Silking is estimated as maturity minus 52 days.
+- **Fertilizer**: 8.5 bags 14-14-14 at planting and 2.75 bags urea at about 4 weeks, per hectare. This is the BSWM guide map amount for soil that needs 120-60-60. It is not the palay abono protocol, and a soil test can lower it.
+- **Checklist**: nine checks in the PalayCheck layout, drawn from the DA guide. It is the app's own list, not an official Key Check system.
+- **Monitoring**: height, leaf collars, plants and ears on 10 m², black layer and grain moisture.
+- **Diary and guide**: corn pests, diseases and deficiencies. The DA guides give no fall armyworm limit, so the one used is from India's maize institute (ICAR): 10% of plants up to mid whorl, 20% after.
+- **Harvest**: record shelled grain. When the recorded moisture is above 14%, the Harvest tab also shows the weight at 14%.
+- **Money**: worker shares, bale, sales and profit work as for palay. Unsold stock, yield and cost per kg are shown per crop, never added together.
+- **Database**: `database/migrate-005-corn.sql` adds columns only, on the first visit after the update. Every crop already saved stays palay. The crop can't be changed once it has checks, diary entries or finished tasks.
 
 ## Install on a phone and use without signal
 

@@ -7,17 +7,21 @@ if ($id) {
 } else {
     $active = array_values(array_filter($cycles, fn($c) => $c['status'] === 'Active'));
     $problem = (string)($_GET['problem'] ?? '');
-    $d = ['cycle_id' => get_int('cycle_id') ?? ($active[0]['id'] ?? $cycles[0]['id']), 'entry_date' => date('Y-m-d'), 'problem' => isset(PROBLEMS[$problem]) ? $problem : null,
+    // From the guide: open on a crop that can have this problem.
+    $fits = fn($x) => !isset(ALL_PROBLEMS[$problem]) || is_corn($x) === is_corn_problem($problem);
+    $first = array_values(array_filter($active, $fits))[0] ?? array_values(array_filter($cycles, $fits))[0] ?? $active[0] ?? $cycles[0];
+    $d = ['cycle_id' => get_int('cycle_id') ?? $first['id'], 'entry_date' => date('Y-m-d'), 'problem' => isset(ALL_PROBLEMS[$problem]) && $fits($first) ? $problem : null,
         'measure' => null, 'count_value' => null, 'weather' => null, 'temp_c' => null, 'rain_mm' => null, 'enemies' => null, 'notes' => null, 'lat' => null, 'lng' => null];
 }
 $errors = [];
 if (is_post()) {
     $old = $d;
     $pick = fn(string $k, array $ok) => in_array($_POST[$k] ?? '', $ok, true) ? (string)$_POST[$k] : null;
-    $d = ['cycle_id' => post_int('cycle_id'), 'entry_date' => post_date('entry_date'), 'problem' => $pick('problem', array_map('strval', array_keys(PROBLEMS))), 'measure' => null, 'count_value' => null,
+    $d = ['cycle_id' => post_int('cycle_id'), 'entry_date' => post_date('entry_date'), 'problem' => $pick('problem', array_map('strval', array_keys(ALL_PROBLEMS))), 'measure' => null, 'count_value' => null,
         'weather' => $pick('weather', WEATHER), 'temp_c' => post_num('temp_c'), 'rain_mm' => post_num('rain_mm'), 'enemies' => post_str('enemies'), 'notes' => post_str('notes', 5000), 'lat' => post_num('lat'), 'lng' => post_num('lng')];
     if (!in_array($d['cycle_id'], array_map(fn($c) => (int)$c['id'], $cycles), true)) $d['cycle_id'] = null;
     $errors = require_fields(['Crop' => $d['cycle_id'], 'Date' => $d['entry_date']]);
+    if ($d['cycle_id'] && $d['problem'] && is_corn(array_column($cycles, null, 'id')[$d['cycle_id']]) !== is_corn_problem($d['problem'])) $errors[] = 'That problem belongs to the other crop. Choose again.';
     if ($d['problem']) {
         $ms = problem_measures($d['problem']);
         $d['measure'] = $pick('measure', $ms) ?? $ms[0];
@@ -69,8 +73,8 @@ if (is_post()) {
 $limits = [];
 foreach ($cycles as $c) {
     if ($c['status'] !== 'Active' && (int)$c['id'] !== (int)$d['cycle_id']) continue;
-    foreach (PROBLEMS as $code => $_) foreach (problem_measures($code) as $m) $limits[$c['id']][$code][$m] = problem_limit($c, $code, $m, date('Y-m-d'));
+    foreach (problems_for($c) as $code => $_) foreach (problem_measures($code) as $m) $limits[$c['id']][$code][$m] = problem_limit($c, $code, $m, date('Y-m-d'));
 }
 $info = [];
-foreach (PROBLEMS as $code => $p) $info[$code] = ['signs' => $p['signs'], 'measures' => array_map(fn($m) => ['key' => $m, 'label' => MEASURES[$m][0], 'unit' => MEASURES[$m][1]], problem_measures($code))];
+foreach (ALL_PROBLEMS as $code => $p) $info[$code] = ['signs' => $p['signs'], 'measures' => array_map(fn($m) => ['key' => $m, 'label' => MEASURES[$m][0], 'unit' => MEASURES[$m][1]], problem_measures($code))];
 render('form_diary', compact('d', 'id', 'cycles', 'errors', 'limits', 'info'), $id ? 'Edit diary entry' : 'Diary entry');

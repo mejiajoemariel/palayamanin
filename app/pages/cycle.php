@@ -1,7 +1,8 @@
 <?php
 $id = get_int('id') ?? not_found();
+has_corn(); // adds the corn columns before the crop is read
 $c = get_cycle($id) ?? not_found();
-$tabs = ['summary' => 'Summary', 'calendar' => 'Calendar', 'checks' => 'Key Checks', 'growth' => 'Monitoring', 'diary' => 'Diary', 'photos' => 'Photos', 'expenses' => 'Expenses', 'workers' => 'Workers', 'harvest' => 'Harvest', 'sales' => 'Sales'];
+$tabs = ['summary' => 'Summary', 'calendar' => 'Calendar', 'checks' => is_corn($c) ? 'Checklist' : 'Key Checks', 'growth' => 'Monitoring', 'diary' => 'Diary', 'photos' => 'Photos', 'expenses' => 'Expenses', 'workers' => 'Workers', 'harvest' => 'Harvest', 'sales' => 'Sales'];
 if (!has_diary()) unset($tabs['growth'], $tabs['diary'], $tabs['photos']);
 $tab = isset($tabs[$_GET['tab'] ?? '']) ? $_GET['tab'] : 'summary';
 $errors = [];
@@ -34,7 +35,7 @@ if (is_post()) {
             $row = [post_int('worker_id'), post_date('payout_date'), post_num('palay_kg') ?? 0.0, post_num('cash_amount') ?? 0.0];
             $errors = require_fields(['Worker' => $row[0], 'Date' => $row[1]]);
             if ($row[0] && !own_row('workers', $row[0])) $errors[] = 'Choose one of your workers.';
-            if ($row[2] <= 0 && $row[3] <= 0) $errors[] = 'Enter palay (kg), cash, or both.';
+            if ($row[2] <= 0 && $row[3] <= 0) $errors[] = 'Enter ' . grain($c) . ' (kg), cash, or both.';
             if (!$errors) {
                 q('INSERT INTO worker_payouts (cycle_id, worker_id, payout_date, palay_kg, cash_amount, notes) VALUES (?,?,?,?,?,?)', [$id, ...$row, post_str('notes')]);
                 flash('Share payout recorded.'); redirect($back);
@@ -62,7 +63,7 @@ if (is_post()) {
             }
             break;
         case 'save_checks':
-            foreach (array_keys(KEY_CHECKS) as $k) {
+            foreach (array_keys(key_checks($c)) as $k) {
                 $res = $_POST['kc'][$k]['result'] ?? '';
                 $res = in_array($res, ['met', 'not_met'], true) ? $res : null;
                 $meas = mb_substr(trim((string)($_POST['kc'][$k]['measured'] ?? '')), 0, 120) ?: null;
@@ -74,7 +75,7 @@ if (is_post()) {
                    ON DUPLICATE KEY UPDATE result = VALUES(result), measured = VALUES(measured), checked_on = VALUES(checked_on), notes = VALUES(notes)',
                    [$id, $k, $res, $meas, $d ?? ($res ? date('Y-m-d') : null), $notes]);
             }
-            flash('Key Checks saved.'); redirect($back);
+            flash(is_corn($c) ? 'Checklist saved.' : 'Key Checks saved.'); redirect($back);
         case 'add_task':
             $row = [post_str('title', 255), post_date('due_start'), post_date('due_end')];
             $errors = require_fields(['Task' => $row[0], 'Date' => $row[1]]);
@@ -94,7 +95,7 @@ if (is_post()) {
         case 'add_growth':
             $row = ['obs_date' => post_date('obs_date')]; $raw = []; $any = false;
             $errors = require_fields(['Date' => $row['obs_date']]);
-            foreach (GROWTH as $k => [$label, , $min, $max]) {
+            foreach (growth_items($c) as $k => [$label, , $min, $max]) {
                 $row[$k] = null;
                 $text = post_str($k, 200);
                 if ($text === null) continue;
@@ -113,18 +114,18 @@ if (is_post()) {
             break;
         case 'save_height':
             $hcm = post_num('height_target');
-            if ($hcm !== null && ($hcm < 40 || $hcm > 250)) { $errors[] = 'Height must be between 40 and 250 cm.'; break; }
+            if ($hcm !== null && ($hcm < 40 || $hcm > 400)) { $errors[] = 'Height must be between 40 and 400 cm.'; break; }
             q('INSERT INTO crop_targets (cycle_id, height_cm) VALUES (?,?) ON DUPLICATE KEY UPDATE height_cm = VALUES(height_cm)', [$id, $hcm]);
             flash('Height target saved.'); redirect($back);
         case 'use_for_check':
             $log = one('SELECT * FROM growth_logs WHERE id = ? AND cycle_id = ?', [post_int('log_id'), $id]);
             $key = (string)($_POST['key'] ?? '');
-            $kcRow = $log && isset(GROWTH[$key]) && $log[$key] !== null ? growth_key_check($c, $key, (float)$log[$key], $log['obs_date']) : null;
+            $kcRow = $log && isset(growth_items($c)[$key]) && $log[$key] !== null ? growth_key_check($c, $key, (float)$log[$key], $log['obs_date']) : null;
             if ($kcRow) {
                 // Keeps the notes. A result the numbers can't settle stays as it was.
                 q('INSERT INTO key_check_results (cycle_id, key_check, result, measured, checked_on) VALUES (?,?,?,?,?)
                    ON DUPLICATE KEY UPDATE result = COALESCE(VALUES(result), result), measured = VALUES(measured), checked_on = VALUES(checked_on)', [$id, $kcRow[0], $kcRow[1], $kcRow[2], $log['obs_date']]);
-                flash("Key Check {$kcRow[0]} updated." . ($kcRow[1] === null ? ' Choose Met or Not met there yourself.' : '')); redirect(url('cycle', ['id' => $id, 'tab' => 'checks']));
+                flash(key_check_name($c) . " {$kcRow[0]} updated." . ($kcRow[1] === null ? ' Choose Met or Not met there yourself.' : '')); redirect(url('cycle', ['id' => $id, 'tab' => 'checks']));
             }
             break;
         case 'add_payment':
@@ -154,7 +155,7 @@ if ($tab === 'workers') {
 if ($tab === 'calendar') {
     $data['stages'] = crop_stages($c);
     $data['anchors'] = crop_anchors($c);
-    $data['tasks'] = all('SELECT * FROM cycle_tasks WHERE cycle_id = ? ORDER BY due_start, sort, id', [$id]);
+    $data['tasks'] = array_map(fn($t) => $t + ['crop' => crop_key($c)], all('SELECT * FROM cycle_tasks WHERE cycle_id = ? ORDER BY due_start, sort, id', [$id]));
 }
 if ($tab === 'checks') {
     $data['kc'] = [];
@@ -184,4 +185,4 @@ if ($tab === 'sales') {
         (SELECT COALESCE(SUM(amount),0) FROM payments p WHERE p.sale_id = s.id) AS paid FROM sales s WHERE s.cycle_id = ? ORDER BY s.sale_date', [$id]);
     $data['payments'] = all('SELECT p.*, s.buyer, s.sale_date FROM payments p JOIN sales s ON s.id = p.sale_id WHERE s.cycle_id = ? ORDER BY p.payment_date DESC', [$id]);
 }
-render('cycle', $data, $c['season'] . ' ' . $c['year'] . ' · ' . $c['parcel_name']);
+render('cycle', $data, $c['season'] . ' ' . $c['year'] . ' · ' . (is_corn($c) ? 'Corn · ' : '') . $c['parcel_name']);

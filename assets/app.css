@@ -272,6 +272,7 @@ details summary { cursor: pointer; margin: 14px 0 6px; }
 .form-note { grid-column: 1 / -1; margin: 12px 0 0; }
 
 /* Phase 3: monitoring, diary, photos */
+.chip.crop-corn { background: #fdf3d0; color: #7a5400; border-color: transparent; }
 .chip.bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
 .chips { line-height: 2.1; }
 .chips a.chip { text-decoration: none; color: var(--ink); }

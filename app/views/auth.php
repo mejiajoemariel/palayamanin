@@ -6,7 +6,7 @@ $button = ['setup' => 'Create account', 'signup' => 'Sign up', 'login' => 'Log i
 <div class="auth">
   <div class="card">
     <div class="brand big">Palay <span>Farm Diary</span></div>
-    <?php if (in_array($mode, ['login', 'signup'], true)): ?><p class="muted">Track your palay from seeds to selling: expenses, crop calendar, pests, harvest and profit per hectare. Free to use.</p><?php endif; ?>
+    <?php if (in_array($mode, ['login', 'signup'], true)): ?><p class="muted">Track your palay and corn from seeds to selling: expenses, crop calendar, pests, harvest and profit per hectare. Free to use.</p><?php endif; ?>
     <h1><?= $head ?></h1>
     <?php if ($mode === 'setup'): ?><p class="muted">This is done once. This account manages the app.</p><?php endif; ?>
     <?php if ($mode === 'forgot'): ?><p class="muted">Type your username or email. We will email you a link for choosing a new password.</p><?php endif; ?>

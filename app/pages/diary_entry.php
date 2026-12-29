@@ -66,7 +66,7 @@ if (is_post()) {
 $checks = all('SELECT * FROM diary_checks WHERE diary_id = ? ORDER BY check_date, id', [$id]);
 $treatments = all('SELECT t.*, a.amount AS expense_amount FROM treatments t LEFT JOIN expense_allocations a ON a.expense_id = t.expense_id AND a.cycle_id = ? WHERE t.diary_id = ? ORDER BY t.treat_date, t.id', [$c['id'], $id]);
 $photos = photos_list('ph.diary_id = ?', [$id]);
-$products = array_values(array_filter(PRODUCTS, fn($p) => in_array($d['problem'], $p[2], true)));
+$products = array_values(array_filter(products_for(is_corn($c)), fn($p) => in_array($d['problem'], $p[2], true)));
 $next = $d['problem'] ? next_check_date($d) : null;
 $phiNotes = phi_warnings($c);
 render('diary_entry', compact('d', 'c', 'id', 'back', 'errors', 'checks', 'treatments', 'photos', 'products', 'next', 'phiNotes'), problem_name($d['problem']));

@@ -39,9 +39,9 @@ function task_item(array $t, string $back, bool $showCrop = false): string {
         . '<input type="hidden" name="back" value="' . h($back) . '"><button class="' . $cls . '" type="submit">' . $label . '</button></form>';
     $out = '<li class="task t-' . $state . '"><div class="task-main">';
     $out .= '<div class="task-top"><span class="tstate">' . $labels[$state] . '</span><span class="tdue">' . h(due_text($t)) . '</span>';
-    if (!empty($t['key_check'])) $out .= '<span class="kc-tag" title="' . h(KEY_CHECKS[(int)$t['key_check']][0]) . '">KC' . (int)$t['key_check'] . '</span>';
+    if (!empty($t['key_check'])) $out .= '<span class="kc-tag" title="' . h(key_checks($t)[(int)$t['key_check']][0]) . '">' . key_check_tag($t, (int)$t['key_check']) . '</span>';
     $out .= '<span class="tstage">' . h($t['stage']) . '</span></div>';
-    if ($showCrop) $out .= '<div class="small muted"><a href="' . h(url('cycle', ['id' => $t['cycle_id'], 'tab' => 'calendar'])) . '">' . h($t['season'] . ' ' . $t['year'] . ' · ' . $t['parcel_name']) . '</a></div>';
+    if ($showCrop) $out .= '<div class="small muted"><a href="' . h(url('cycle', ['id' => $t['cycle_id'], 'tab' => 'calendar'])) . '">' . h($t['season'] . ' ' . $t['year'] . ' · ' . (is_corn($t) ? 'Corn · ' : '') . $t['parcel_name']) . '</a></div>';
     $out .= '<div class="ttitle">' . h($t['title']) . '</div>';
     if (!empty($t['details'])) $out .= '<div class="tdetails">' . h($t['details']) . '</div>';
     if (!empty($t['notes'])) $out .= '<div class="tdetails"><b>Note:</b> ' . h($t['notes']) . '</div>';
@@ -53,7 +53,7 @@ function task_item(array $t, string $back, bool $showCrop = false): string {
     if ($t['status'] === 'pending' && has_diary()) {
         if ($diaryId) return $out . '<a class="btn small primary" href="' . h(url('diary_entry', ['id' => $diaryId])) . '#check">Record</a>' . $form('skip', 'Skip', 'btn small ghost') . '</div></li>';
         if (str_starts_with($code, 'scout_')) $out .= '<a class="btn small ghost" href="' . h(url('diary_edit', ['cycle_id' => $t['cycle_id']])) . '">Record</a>';
-        if (in_array($code, ['count_tp', 'count_ds', 'panicles'], true)) $out .= '<a class="btn small ghost" href="' . h(url('cycle', ['id' => $t['cycle_id'], 'tab' => 'growth'])) . '#g_date">Record</a>';
+        if (in_array($code, ['count_tp', 'count_ds', 'panicles', 'c_count', 'c_black'], true)) $out .= '<a class="btn small ghost" href="' . h(url('cycle', ['id' => $t['cycle_id'], 'tab' => 'growth'])) . '#g_date">Record</a>';
     }
     if ($t['status'] === 'pending') $out .= $form('done', 'Done', 'btn small primary') . $form('skip', 'Skip', 'btn small ghost');
     else $out .= $form('undo', 'Undo', 'btn small ghost');
@@ -78,7 +78,7 @@ function diary_item(array $d, bool $showCrop = false): string {
     $out .= judge_chip($d['judge']);
     if ($d['problem']) $out .= '<span class="chip' . ($d['status'] === 'open' ? ' warn' : '') . '">' . ($d['status'] === 'open' ? 'Open' : 'Solved') . '</span>';
     $out .= '</div>';
-    if ($showCrop) $out .= '<div class="small muted">' . h($d['season'] . ' ' . $d['year'] . ' · ' . $d['parcel_name']) . '</div>';
+    if ($showCrop) $out .= '<div class="small muted">' . h($d['season'] . ' ' . $d['year'] . ' · ' . (is_corn($d) ? 'Corn · ' : '') . $d['parcel_name']) . '</div>';
     $out .= '<div class="ttitle"><a href="' . h(url('diary_entry', ['id' => $d['id']])) . '">' . h(problem_name($d['problem'])) . '</a></div>';
     $bits = [];
     if ($d['now_count'] !== null) $bits[] = count_text($d['measure'], $d['now_count']) . ($d['now_date'] !== $d['entry_date'] ? ' on ' . date('M j', strtotime($d['now_date'])) : '');
@@ -98,7 +98,7 @@ function photo_grid(array $photos, string $back, bool $showCrop = false): string
         $ageText = $age && $age['days'] >= 0 ? $age['days'] . ' ' . $age['unit'] : '';
         if ($ph['taken_on'] !== $day) { $out .= ($day ? '</div>' : '') . '<h3>' . dmy($ph['taken_on']) . (!$showCrop && $ageText ? ' · ' . $ageText : '') . '</h3><div class="gallery">'; $day = $ph['taken_on']; }
         $title = trim(($ph['problem'] ? problem_name($ph['problem']) : '') . ($ph['caption'] ? ($ph['problem'] ? ': ' : '') . $ph['caption'] : ''));
-        $crop = $ph['season'] . ' ' . $ph['year'] . ' · ' . $ph['parcel_name'];
+        $crop = $ph['season'] . ' ' . $ph['year'] . ' · ' . (is_corn($ph) ? 'Corn · ' : '') . $ph['parcel_name'];
         $full = implode(' · ', array_filter([$title, $crop, dmy($ph['taken_on']), $ageText]));
         $out .= '<figure><a href="' . h(url('photo', ['id' => $ph['id']])) . '" data-photo="' . h($full) . '"' . ($ph['diary_id'] ? ' data-entry="' . h(url('diary_entry', ['id' => $ph['diary_id']])) . '"' : '') . '>'
             . '<img src="' . h(url('photo', ['id' => $ph['id'], 'small' => 1])) . '" loading="lazy" alt="' . h($full) . '"></a>'
@@ -111,20 +111,32 @@ function photo_input(string $id = 'photos'): string {
     return '<label class="full">Photos<input type="file" name="photos[]" id="' . $id . '" accept="image/jpeg,image/png,image/webp" multiple data-photos><small>Up to 10 at a time. They are made smaller before sending.</small></label>';
 }
 
+/** Choices for "What did you see?", grouped by kind. $phase marks what is common at that crop stage. */
+function problem_options(array $problems, ?string $selected, ?int $phase): string {
+    $out = '';
+    foreach (KINDS as $kind => $title) {
+        $out .= '<optgroup label="' . h($title) . '">';
+        foreach ($problems as $code => $p) if ($p['kind'] === $kind) $out .= '<option value="' . $code . '"' . ($selected === $code ? ' selected' : '') . '>' . h(problem_name($code)) . ($phase !== null && in_array($phase, $p['phases'], true) && $kind !== 'nutrient' ? ' · common now' : '') . '</option>';
+        $out .= '</optgroup>';
+    }
+    return $out;
+}
+
 /** Signs, limits and steps of one problem. */
 function problem_card(string $code): string {
-    $p = PROBLEMS[$code]; $out = '';
+    $p = ALL_PROBLEMS[$code]; $corn = is_corn_problem($code); $names = $corn ? CORN_PHASES : PHASES; $out = '';
     if ($p['signs']) $out .= '<p><b>Signs:</b> ' . h($p['signs']) . '</p>';
     if (!empty($p['favors'])) $out .= '<p><b>Favored by:</b> ' . h($p['favors']) . '</p>';
     $lim = [];
     if ($code === 'weeds') $lim = ['Over 10% of area at 15 to 40 DAT (transplanted)', 'Over 5% of area at 0 to 40 DAS (direct seeded)'];
     foreach ($p['limits'] ?? [] as $m => $rows) foreach ($rows as $r) {
-        $first = PHASES[$r[0][0]]; $last = PHASES[$r[0][count($r[0]) - 1]];
+        $first = $names[$r[0][0]]; $last = $names[$r[0][count($r[0]) - 1]];
         $lim[] = 'Over ' . count_text($m, $r[1]) . ' at ' . strtolower($first === $last ? $first : "$first to $last") . (isset($r[2]) ? '. ' . $r[2] : '');
     }
-    if ($lim) $out .= '<p><b>Act when</b> (PalayCheck):</p><ul><li>' . implode('</li><li>', array_map('h', $lim)) . '</li></ul>';
+    if ($lim) $out .= '<p><b>Act when</b> (' . h($p['limit_from'] ?? 'PalayCheck') . '):</p><ul><li>' . implode('</li><li>', array_map('h', $lim)) . '</li></ul>';
     elseif (!empty($p['no_limit'])) $out .= '<p><b>Act when:</b> ' . h($p['no_limit']) . '</p>';
     $out .= '<p><b>What to do, in this order:</b></p><ol><li>' . implode('</li><li>', array_map('h', $p['steps'])) . '</li></ol>';
+    if ($corn && !empty($p['limits']) && !empty($p['no_limit'])) $out .= '<p class="small muted">' . h($p['no_limit']) . '</p>';
     if (!empty($p['est'])) $out .= '<p class="small muted">General IRRI guidance (est.), not in the PhilRice field guides. Confirm with your technician.</p>';
     return $out;
 }

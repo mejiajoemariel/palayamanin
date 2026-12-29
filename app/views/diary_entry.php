@@ -1,11 +1,11 @@
 <?php
-$p = $d['problem'] ? PROBLEMS[$d['problem']] : null;
+$p = $d['problem'] ? ALL_PROBLEMS[$d['problem']] : null;
 $age = crop_age($c, $d['entry_date']);
 $today = date('Y-m-d'); $f = is_post() ? $_POST : []; $act = $f['action'] ?? '';
 $cost = 0.0; foreach ($treatments as $t) $cost += (float)($t['expense_amount'] ?? $t['cost']);
 $isChem = fn($x) => in_array($x, CHEMICALS, true);
 ?>
-<p class="crumbs"><a href="<?= url('cycle', ['id' => $c['id'], 'tab' => 'diary']) ?>">Diary</a> / <?= h($c['season'] . ' ' . $c['year'] . ' · ' . $c['parcel_name']) ?></p>
+<p class="crumbs"><a href="<?= url('cycle', ['id' => $c['id'], 'tab' => 'diary']) ?>">Diary</a> / <?= h($c['season'] . ' ' . $c['year'] . ' · ' . (is_corn($c) ? 'Corn · ' : '') . $c['parcel_name']) ?></p>
 <div class="page-head"><div><h1><?= h(problem_name($d['problem'])) ?></h1>
   <p class="muted"><?= dmy($d['entry_date']) ?><?= $age && $age['days'] >= 0 ? ' · ' . $age['days'] . ' ' . $age['unit'] : '' ?><?php if ($p): ?> · <span class="chip <?= $d['status'] === 'open' ? 'warn' : 'on' ?>"><?= $d['status'] === 'open' ? 'Open' : 'Solved ' . dmy($d['resolved_on']) ?></span><?php endif; ?></p></div>
   <a class="btn ghost small" href="<?= url('diary_edit', ['id' => $id]) ?>">Edit entry</a></div>
@@ -47,7 +47,7 @@ $isChem = fn($x) => in_array($x, CHEMICALS, true);
     </section>
     <?php endif; ?>
   </div>
-  <?php if ($p): ?><section class="card guide"><h2>What PhilRice advises</h2><?= problem_card($d['problem']) ?></section><?php endif; ?>
+  <?php if ($p): ?><section class="card guide"><h2>What <?= is_corn($c) ? 'the corn guides advise' : 'PhilRice advises' ?></h2><?= problem_card($d['problem']) ?></section><?php endif; ?>
 </div>
 
 <?php if ($p): ?>

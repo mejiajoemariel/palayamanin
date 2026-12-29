@@ -11,7 +11,7 @@ if (is_post()) {
     flash(trim(($n ? $n . ($n === 1 ? ' photo' : ' photos') . ' added. ' : '') . implode(' ', $bad)), $bad ? 'warn' : 'ok');
     redirect($back);
 }
-$problem = isset(PROBLEMS[$_GET['problem'] ?? '']) ? (string)$_GET['problem'] : null;
+$problem = isset(ALL_PROBLEMS[$_GET['problem'] ?? '']) ? (string)$_GET['problem'] : null;
 $where = '1=1'; $params = [];
 if ($cycleId) { $where .= ' AND ph.cycle_id = ?'; $params[] = $cycleId; }
 if ($problem) { $where .= ' AND d.problem = ?'; $params[] = $problem; }

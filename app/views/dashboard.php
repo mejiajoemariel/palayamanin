@@ -14,7 +14,7 @@
 <div class="tiles">
   <?= tile('Buyers still owe you', peso($owedByBuyers, 0), 'from sales on current crops') ?>
   <?= tile('You owe workers', peso($owedToWorkers, 0), 'unpaid shares after bale') ?>
-  <?= tile('Unsold palay', num($unsoldKg, 0) . ' kg', 'worth about ' . peso($unsoldValue, 0)) ?>
+  <?php foreach ($unsold ?: ['palay' => ['kg' => 0, 'value' => 0]] as $k => $u) echo tile('Unsold ' . $k, num($u['kg'], 0) . ' kg', 'worth about ' . peso($u['value'], 0)); ?>
 </div>
 
 <?= health_alerts($openProblems, $phiNotes, true) ?>
@@ -32,12 +32,12 @@
 <?php foreach ($active as $c): $s = $sums[$c['id']];
   $age = crop_age($c); ?>
   <a class="card cycle-card" href="<?= url('cycle', ['id' => $c['id']]) ?>">
-    <div class="cc-top"><span class="chip <?= $c['status'] === 'Active' ? 'on' : '' ?>"><?= h($c['status']) ?></span><span class="muted"><?= h($c['farm_name']) ?></span></div>
+    <div class="cc-top"><span class="chip <?= $c['status'] === 'Active' ? 'on' : '' ?>"><?= h($c['status']) ?></span><?= is_corn($c) ? crop_chip($c) : '' ?><span class="muted"><?= h($c['farm_name']) ?></span></div>
     <?= age_badge($c) ?>
     <h2><?= h($c['season']) ?> <?= h($c['year']) ?> · <?= h($c['parcel_name']) ?></h2>
     <p class="muted"><?= h($c['variety'] ?: 'Variety not set') ?> · <?= num($c['area_ha'], 2) ?> ha · <?= h($c['planting_method']) ?></p>
     <?php if ($c['status'] === 'Active'): ?>
-      <?php if (!$age): ?><p class="small muted">Add the <?= is_transplanted($c) ? 'transplanting' : 'sowing' ?> date to see the crop's age.</p>
+      <?php if (!$age): ?><p class="small muted">Add the <?= plant_word($c, true) ?> date to see the crop's age.</p>
       <?php elseif ($age['days'] >= 0): ?>
         <?php $stg = current_stage($c); if ($stg): ?><p class="stage-line"><?= h($stg['name']) ?></p><?php endif; ?>
         <p class="small age-line"><?= $age['days'] ?> <?= h($age['long']) ?><?php if ($age['transplanted'] && $age['das_known']): ?> · <?= $age['das'] ?> days from seedbed sowing<?php endif; ?></p>
