@@ -3,7 +3,7 @@
 This repository is the web root of **palayamanin.jmtechnologies.net**
 (`/home/u660907110/domains/jmtechnologies.net/public_html/palayamanin`).
 
-The program (`app/`), receipt photos (`storage/`) and database files (`database/`) sit inside the web root. `.htaccess` blocks all of them, along with `.git` and `*.md`, `*.sql` and `*.sample.php` files. Only `index.php` and `assets/` are served.
+The program (`app/`), receipt photos (`storage/`) and database files (`database/`) sit inside the web root. `.htaccess` blocks all of them, along with `.git` and `*.md`, `*.sql` and `*.sample.php` files. Only `index.php`, `assets/` and the app files `sw.js`, `manifest.webmanifest` and `offline.html` are served.
 
 Kept on the server only, never in Git:
 - `app/config.php`: database login (copy `app/config.sample.php`)

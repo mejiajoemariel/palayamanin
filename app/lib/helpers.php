@@ -93,7 +93,8 @@ function current_user(): ?array {
 }
 
 function render(string $view, array $vars = [], string $title = ''): void {
-    $flash = flash();
+    // Background loading of pages for offline use must not swallow a message meant for the next real page.
+    $flash = isset($_SERVER['HTTP_X_OFFLINE_WARM']) ? null : flash();
     $content = (static function (string $__view, array $__vars): string {
         extract($__vars, EXTR_SKIP);
         ob_start();
@@ -159,6 +160,15 @@ function age_badge(array $c): string {
     if (!$a || ($c['status'] ?? 'Active') !== 'Active') return '';
     if ($a['days'] < 0) return '<span class="age-badge soon">' . ($a['transplanted'] ? 'Transplant' : 'Sowing') . ' in ' . -$a['days'] . ' d</span>';
     return '<span class="age-badge" title="' . h($a['long']) . '"><b>' . $a['days'] . '</b> ' . $a['unit'] . '</span>';
+}
+
+/** Screens the phone keeps for reading without signal (see sw.js). */
+function offline_pages(): array {
+    $urls = array_map(fn($p) => url($p), ['dashboard', 'expense_edit', 'tasks', 'cycles', 'quick', 'more', 'expenses', 'workers', 'report', 'farms']);
+    foreach (array_slice(cycles_list(true), 0, 6) as $c) {
+        foreach (['summary', 'calendar', 'checks', 'expenses', 'workers', 'harvest', 'sales'] as $tab) $urls[] = url('cycle', ['id' => $c['id'], 'tab' => $tab]);
+    }
+    return $urls;
 }
 
 function not_found(): never { http_response_code(404); render('message', ['heading' => 'Not found', 'text' => 'That record does not exist or was deleted.'], 'Not found'); exit; }

@@ -6,3 +6,4 @@
   <a class="quick" href="<?= url('farms') ?>"><b>Farms and parcels</b><span>Areas, soil, water source</span></a>
   <a class="quick" href="<?= url('settings') ?>"><b>Settings</b><span>Password, log out</span></a>
 </div>
+<?= install_card() ?>

@@ -18,3 +18,4 @@
     <form method="post" action="<?= url('logout') ?>"><?= csrf_field() ?><button class="btn ghost" type="submit">Log out</button></form>
   </div>
 </div>
+<?= install_card() ?>

@@ -1,8 +1,9 @@
 <p class="crumbs"><a href="<?= h($back) ?>">Back</a></p>
 <h1><?= $id ? 'Edit expense' : 'Add expense' ?></h1>
 <?= errors_box($errors) ?>
-<form method="post" enctype="multipart/form-data" class="grid2 expense-form">
+<form method="post" enctype="multipart/form-data" class="grid2 expense-form"<?= $id ? '' : ' data-new' ?> data-max-mb="<?= h(config('max_upload_mb')) ?>">
   <?= csrf_field() ?>
+  <?php if (!$id): ?><input type="hidden" name="client_uuid" value=""><?php endif; ?>
   <section class="card form-grid">
     <label>Date<input type="date" name="expense_date" id="expense_date" required value="<?= h($e['expense_date']) ?>"></label>
     <label>Stage<select name="stage" id="stage"><?= opts(STAGES, $e['stage']) ?></select></label>
