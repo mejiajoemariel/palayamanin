@@ -14,6 +14,7 @@ if (is_post()) {
         case 'assign_worker':
             $wid = post_int('worker_id'); $pct = post_num('share_pct');
             $errors = require_fields(['Worker' => $wid, 'Share %' => $pct]);
+            if ($wid && !own_row('workers', $wid)) $errors[] = 'Choose one of your workers.';
             if ($pct !== null && ($pct <= 0 || $pct > 100)) $errors[] = 'Share must be between 0 and 100%.';
             if (!$errors) {
                 q('INSERT INTO cycle_workers (cycle_id, worker_id, share_pct, role) VALUES (?,?,?,?)
@@ -24,6 +25,7 @@ if (is_post()) {
         case 'add_advance':
             $row = [post_int('worker_id'), post_date('advance_date'), post_num('amount')];
             $errors = require_fields(['Worker' => $row[0], 'Date' => $row[1], 'Amount' => $row[2]]);
+            if ($row[0] && !own_row('workers', $row[0])) $errors[] = 'Choose one of your workers.';
             if (!$errors) {
                 q('INSERT INTO cash_advances (cycle_id, worker_id, advance_date, amount, notes) VALUES (?,?,?,?,?)', [$id, ...$row, post_str('notes')]);
                 flash('Cash advance (bale) recorded.'); redirect($back);
@@ -32,6 +34,7 @@ if (is_post()) {
         case 'add_payout':
             $row = [post_int('worker_id'), post_date('payout_date'), post_num('palay_kg') ?? 0.0, post_num('cash_amount') ?? 0.0];
             $errors = require_fields(['Worker' => $row[0], 'Date' => $row[1]]);
+            if ($row[0] && !own_row('workers', $row[0])) $errors[] = 'Choose one of your workers.';
             if ($row[2] <= 0 && $row[3] <= 0) $errors[] = 'Enter ' . grain($c) . ' (kg), cash, or both.';
             if (!$errors) {
                 q('INSERT INTO worker_payouts (cycle_id, worker_id, payout_date, palay_kg, cash_amount, notes) VALUES (?,?,?,?,?,?)', [$id, ...$row, post_str('notes')]);
@@ -145,7 +148,7 @@ if ($tab === 'expenses') {
         FROM expense_allocations a JOIN expenses e ON e.id = a.expense_id WHERE a.cycle_id = ? ORDER BY e.expense_date DESC, e.id DESC', [$id]);
 }
 if ($tab === 'workers') {
-    $data['allWorkers'] = all('SELECT id, name FROM workers WHERE active = 1 ORDER BY name');
+    $data['allWorkers'] = all('SELECT id, name FROM workers WHERE active = 1 AND user_id = ? ORDER BY name', [uid()]);
     $data['advances'] = all('SELECT a.*, w.name FROM cash_advances a JOIN workers w ON w.id = a.worker_id WHERE a.cycle_id = ? ORDER BY a.advance_date DESC', [$id]);
     $data['payouts'] = all('SELECT p.*, w.name FROM worker_payouts p JOIN workers w ON w.id = p.worker_id WHERE p.cycle_id = ? ORDER BY p.payout_date DESC', [$id]);
 }

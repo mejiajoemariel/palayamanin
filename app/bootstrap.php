@@ -24,6 +24,7 @@ header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: same-origin');
 
 require APP_DIR . '/lib/helpers.php';
+require APP_DIR . '/lib/accounts.php';
 require APP_DIR . '/lib/finance.php';
 require APP_DIR . '/lib/calendar.php';
 require APP_DIR . '/lib/upgrade.php';

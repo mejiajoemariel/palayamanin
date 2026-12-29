@@ -1,6 +1,6 @@
 # Palay Farm Diary (Phases 1 to 3, palay and corn)
 
-A private web app for one owner to track palay and corn production: farms and parcels, crops per season, expenses (with receipts and split bills), workers' harvest shares and cash advances (bale), harvest, sales, payments and profit per hectare.
+A web app for farmers to track palay and corn production: farms and parcels, crops per season, expenses (with receipts and split bills), workers' harvest shares and cash advances (bale), harvest, sales, payments and profit per hectare.
 
 Built with plain PHP 8 and MySQL, so it runs on Hostinger shared hosting with no extra tools.
 
@@ -36,7 +36,7 @@ database/   → schema.sql, imported once
    ```
 5. **Add your database details.** In `app/`, copy `config.sample.php` and name the copy `config.php`. Edit it and enter the database name, user and password from step 2.
 6. **Turn on SSL.** Go to **Security → SSL** and install the free certificate. Then edit `public_html/.htaccess` and remove the `#` from the last three lines so the site always uses https.
-7. **Create your account.** Open your website. The first visit asks you to create the owner account (a password of at least 10 characters). After that, only this account can log in.
+7. **Create your account.** Open your website. The first visit asks you to create the owner account (a password of at least 10 characters). This account is also the admin. After that, anyone can sign up from the login page.
 
 ## First steps in the app
 
@@ -104,10 +104,18 @@ Open the site on the phone, log in, then go to **More → Put the app on your ho
 - **Privacy:** saved pages can be read by anyone who can unlock the phone, without the app password. Logging out deletes them. Expenses not yet sent stay until you log in again.
 - When a file in `assets/` changes, raise `VERSION` in `sw.js` and the `?v=` numbers in `app/views/layout.php` and `offline.html`.
 
+## Accounts
+
+- **Sign up** is open to anyone, with no approval. Each account starts empty and sees only its own farms, crops, workers, expenses, photos and receipts.
+- **The first account is the admin.** Under **More → Accounts** it can see who signed up, turn an account off or on, and make a one-time password link. Farm records of others are not shown there.
+- **Forgot password** emails a one-time link that works for 1 hour. Set `mail_from` (an address on your own domain) and `base_url` in `app/config.php`. A new password logs out every other device.
+- **Limits:** 20 new accounts a day per connection, 300 in total per day, and 300 MB of photos and receipts per account (`max_storage_mb`; the admin has no limit).
+- **For developers:** the rules that keep records apart are at the top of `app/lib/accounts.php`.
+
 ## Safety
 
 - The web can only reach `public_html`. Your config and receipt photos stay outside it, and receipts open only when you are logged in.
-- Passwords are stored as hashes. Every form has CSRF protection. After 5 wrong logins, the login is blocked for 15 minutes.
+- Passwords are stored as hashes. Every form has CSRF protection. After 5 wrong tries for a username, it is blocked on that connection for 15 minutes.
 - **Backups:** Hostinger makes backups depending on your plan (**Files → Backups**). Also export the database from phpMyAdmin (**Export → Quick → SQL**) after every season.
 
 ## Planned for later phases

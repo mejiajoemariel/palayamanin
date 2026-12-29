@@ -11,7 +11,7 @@ $tables = [
     'harvest' => 'harvests', 'sale' => 'sales', 'payment' => 'payments',
     'growth' => 'growth_logs', 'diary' => 'diary_entries', 'diary_check' => 'diary_checks', 'treatment' => 'treatments', 'photo' => 'photos',
 ];
-if (!$id || !isset($tables[$type])) redirect($back);
+if (!$id || !isset($tables[$type]) || !own_row($tables[$type], $id)) redirect($back);
 
 try {
     if ($type === 'expense') {

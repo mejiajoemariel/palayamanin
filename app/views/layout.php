@@ -29,7 +29,7 @@ $icon = fn(string $d) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title><?= h($title ? $title . ' · ' : '') ?><?= h(config('app_name')) ?></title>
-<link rel="stylesheet" href="assets/app.css?v=6">
+<link rel="stylesheet" href="assets/app.css?v=7">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="assets/icons/icon-192.png">
@@ -38,7 +38,7 @@ $icon = fn(string $d) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Palay Diary">
 </head>
-<body class="<?= $user ? 'has-nav' : 'no-nav' ?>"<?php if ($user): ?> data-offline-pages="<?= h(json_encode(offline_pages())) ?>"<?php endif; ?>>
+<body class="<?= $user ? 'has-nav' : 'no-nav' ?>"<?php if ($user): ?> data-user="<?= h($user['username']) ?>"<?= $user['is_admin'] ? ' data-admin' : '' ?> data-offline-pages="<?= h(json_encode(offline_pages())) ?>"<?php endif; ?>>
 <?php if ($user): ?>
 <header class="topbar">
   <a class="brand" href="<?= url('dashboard') ?>">Palay <span>Farm Diary</span></a>
@@ -60,7 +60,7 @@ $icon = fn(string $d) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'
 </main>
 <?php if ($user): ?>
 <nav class="bottom-nav" aria-label="Main">
-  <?php $i = 0; $phoneActive = isset($phoneNav[$active]) ? $active : (in_array($active, ['diary', 'expenses', 'workers', 'report', 'farms', 'settings'], true) ? 'more' : $active);
+  <?php $i = 0; $phoneActive = isset($phoneNav[$active]) ? $active : (in_array($active, ['diary', 'expenses', 'workers', 'report', 'farms', 'settings', 'accounts'], true) ? 'more' : $active);
   foreach ($phoneNav as $k => [$label, $d]): ?>
     <?php if ($i++ === 2): ?>
       <a href="<?= url('quick') ?>" class="fab" aria-label="Record something">+</a>
@@ -69,7 +69,7 @@ $icon = fn(string $d) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'
   <?php endforeach; ?>
 </nav>
 <?php endif; ?>
-<script src="assets/app.js?v=6"></script>
-<script src="assets/pwa.js?v=6"></script>
+<script src="assets/app.js?v=7"></script>
+<script src="assets/pwa.js?v=7"></script>
 </body>
 </html>

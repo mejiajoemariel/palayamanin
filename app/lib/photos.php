@@ -10,6 +10,7 @@ function save_photos(string $field, int $cycleId, ?int $diaryId, string $date, ?
     if (!is_dir($dir)) mkdir($dir, 0750, true);
     foreach ($f['name'] as $i => $name) {
         if ($name === '' || $f['error'][$i] === UPLOAD_ERR_NO_FILE) continue;
+        if ($full ??= storage_full() ?? '') { $problems[] = $full; break; }
         $tmp = $f['tmp_name'][$i];
         if ($f['error'][$i] !== UPLOAD_ERR_OK) { $problems[] = "$name did not upload. Try a smaller photo."; continue; }
         if ($f['size'][$i] > config('max_upload_mb') * 1048576) { $problems[] = "$name is bigger than " . config('max_upload_mb') . ' MB.'; continue; }
@@ -48,6 +49,6 @@ function unlink_photos(array $files): void {
 
 function photos_list(string $where, array $params): array {
     return all("SELECT ph.*, " . crop_col() . ", c.season, c.year, c.variety, c.planting_method, c.planting_date, c.sowing_date, c.maturity_days, p.name AS parcel_name, d.problem
-        FROM photos ph JOIN crop_cycles c ON c.id = ph.cycle_id JOIN parcels p ON p.id = c.parcel_id LEFT JOIN diary_entries d ON d.id = ph.diary_id
-        WHERE $where ORDER BY ph.taken_on DESC, ph.id DESC LIMIT 300", $params);
+        FROM photos ph JOIN crop_cycles c ON c.id = ph.cycle_id JOIN parcels p ON p.id = c.parcel_id JOIN farms f ON f.id = p.farm_id LEFT JOIN diary_entries d ON d.id = ph.diary_id
+        WHERE f.user_id = ? AND ($where) ORDER BY ph.taken_on DESC, ph.id DESC LIMIT 300", [uid(), ...$params]);
 }

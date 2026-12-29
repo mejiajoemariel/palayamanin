@@ -9,6 +9,7 @@ define('APP_DIR', dirname(__DIR__));
 $GLOBALS['config'] = require APP_DIR . '/config.php';
 date_default_timezone_set($GLOBALS['config']['timezone'] ?? 'Asia/Manila');
 require APP_DIR . '/lib/helpers.php';
+require APP_DIR . '/lib/accounts.php';
 require APP_DIR . '/lib/finance.php';
 require APP_DIR . '/lib/calendar.php';
 require APP_DIR . '/lib/upgrade.php';
@@ -18,6 +19,7 @@ require APP_DIR . '/lib/corn.php';
 $to = config('reminder_email');
 if (!$to) { echo "No reminder_email in config.php; nothing sent.\n"; exit(0); }
 
+$GLOBALS['act_as'] = (int)val('SELECT id FROM users WHERE is_admin = 1 ORDER BY id LIMIT 1'); // only the admin's own crops
 $today = date('Y-m-d');
 $tasks = array_filter(due_tasks(2), fn($t) => $t['reminded_on'] !== $today);
 if (!$tasks) { echo "Nothing due.\n"; exit(0); }

@@ -3,7 +3,7 @@ $id = get_int('id');
 $cycles = cycles_list(false);
 if (!$cycles) { flash('Start a crop first, then write in its diary.', 'err'); redirect(url('cycles')); }
 if ($id) {
-    $d = one('SELECT * FROM diary_entries WHERE id = ?', [$id]) ?? not_found();
+    $d = own_row('diary_entries', $id) ?? not_found();
 } else {
     $active = array_values(array_filter($cycles, fn($c) => $c['status'] === 'Active'));
     $problem = (string)($_GET['problem'] ?? '');
@@ -69,7 +69,7 @@ if (is_post()) {
         redirect(url('diary_entry', ['id' => $id]));
     }
 }
-// Limits for each current crop, so the form can compare the count while JM types.
+// Limits for each current crop, so the form can compare the count while you type.
 $limits = [];
 foreach ($cycles as $c) {
     if ($c['status'] !== 'Active' && (int)$c['id'] !== (int)$d['cycle_id']) continue;

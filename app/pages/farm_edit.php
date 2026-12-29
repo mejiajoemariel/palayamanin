@@ -1,6 +1,6 @@
 <?php
 $id = get_int('id');
-$farm = $id ? one('SELECT * FROM farms WHERE id = ?', [$id]) : ['name' => '', 'location' => '', 'notes' => ''];
+$farm = $id ? own_row('farms', $id) : ['name' => '', 'location' => '', 'notes' => ''];
 if ($id && !$farm) not_found();
 $errors = [];
 if (is_post()) {
@@ -8,7 +8,7 @@ if (is_post()) {
     $errors = require_fields(['Farm name' => $farm['name']]);
     if (!$errors) {
         if ($id) q('UPDATE farms SET name=?, location=?, notes=? WHERE id=?', [...array_values($farm), $id]);
-        else q('INSERT INTO farms (name, location, notes) VALUES (?,?,?)', array_values($farm));
+        else q('INSERT INTO farms (name, location, notes, user_id) VALUES (?,?,?,?)', [...array_values($farm), uid()]);
         flash($id ? 'Farm saved.' : 'Farm added. Now add its parcels.');
         redirect(url('farms'));
     }

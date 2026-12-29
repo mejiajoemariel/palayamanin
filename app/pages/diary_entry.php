@@ -39,7 +39,7 @@ if (is_post()) {
             $expenseId = null;
             if ($t['cost'] > 0 && !empty($_POST['to_expenses'])) {
                 $cat = $chem || $t['type'] === 'Biological control' ? 'Pesticide / herbicide / molluscicide' : ($t['type'] === 'Fertilizer or nutrient' ? 'Fertilizer' : 'Labor (cash wages)');
-                q('INSERT INTO expenses (expense_date, stage, category, item, total, remarks) VALUES (?,?,?,?,?,?)', [$t['treat_date'], 'Crop care', $cat, $t['product'], $t['cost'], 'From the diary: ' . problem_name($d['problem'])]);
+                q('INSERT INTO expenses (user_id, expense_date, stage, category, item, total, remarks) VALUES (?,?,?,?,?,?,?)', [uid(), $t['treat_date'], 'Crop care', $cat, $t['product'], $t['cost'], 'From the diary: ' . problem_name($d['problem'])]);
                 $expenseId = (int)db()->lastInsertId();
                 q('INSERT INTO expense_allocations (expense_id, cycle_id, amount) VALUES (?,?,?)', [$expenseId, $c['id'], $t['cost']]);
             }

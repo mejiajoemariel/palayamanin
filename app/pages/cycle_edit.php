@@ -1,13 +1,13 @@
 <?php
 $id = get_int('id');
 $canCorn = has_corn();
-$parcels = all('SELECT p.id, f.name AS farm, p.name, p.area_ha FROM parcels p JOIN farms f ON f.id = p.farm_id ORDER BY f.name, p.name');
+$parcels = all('SELECT p.id, f.name AS farm, p.name, p.area_ha FROM parcels p JOIN farms f ON f.id = p.farm_id WHERE f.user_id = ? ORDER BY f.name, p.name', [uid()]);
 foreach ($parcels as &$p) $p['label'] = $p['farm'] . ' · ' . $p['name'] . ' (' . (float)$p['area_ha'] . ' ha)';
 unset($p);
 if (!$parcels) { flash('Add a parcel first.', 'err'); redirect(url('farms')); }
 
 if ($id) {
-    $c = one('SELECT * FROM crop_cycles WHERE id = ?', [$id]) ?? not_found();
+    $c = own_row('crop_cycles', $id) ?? not_found();
 } else {
     $m = (int)date('n');
     $pid = get_int('parcel_id') ?? (int)$parcels[0]['id'];
@@ -34,6 +34,7 @@ if (is_post()) {
         'status' => in_array($_POST['status'] ?? '', ['Active', 'Harvested', 'Closed'], true) ? $_POST['status'] : 'Active',
         'notes' => post_str('notes', 2000),
     ];
+    if (!own_row('parcels', $c['parcel_id'])) $c['parcel_id'] = null;
     // A saved method outside the list stays as it is; a method of the other crop does not.
     if ($c['planting_method'] === null || in_array($c['planting_method'], $crop === 'corn' ? METHODS : CORN_METHODS, true)) $c['planting_method'] = crop_methods($c)[0];
     if ($crop === 'corn' && $c['maturity_days'] === null) $c['maturity_days'] = corn_hybrid($c['variety'])['days'] ?? null;

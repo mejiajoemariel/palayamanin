@@ -7,7 +7,7 @@ $cycles = cycles_list(false);
 if (!$cycles) { flash('Start a crop first, then record its expenses.', 'err'); redirect(url('cycles')); }
 
 if ($id) {
-    $e = one('SELECT * FROM expenses WHERE id = ?', [$id]) ?? not_found();
+    $e = own_row('expenses', $id) ?? not_found();
     $alloc = array_column(all('SELECT cycle_id, amount FROM expense_allocations WHERE expense_id = ?', [$id]), 'amount', 'cycle_id');
     $mode = count($alloc) > 1 ? 'custom' : 'area';
 } else {
@@ -77,6 +77,7 @@ if (is_post()) {
         $types = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'application/pdf' => 'pdf'];
         if ($f['error'] !== UPLOAD_ERR_OK) $errors[] = 'The receipt did not upload. Try a smaller photo.';
         elseif ($f['size'] > config('max_upload_mb') * 1024 * 1024) $errors[] = 'The receipt is bigger than ' . config('max_upload_mb') . ' MB.';
+        elseif ($full = storage_full()) $errors[] = $full;
         else {
             $mime = (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']);
             if (!isset($types[$mime])) $errors[] = 'Receipt must be a photo (JPG, PNG, WebP) or a PDF.';
@@ -99,7 +100,7 @@ if (is_post()) {
             q('UPDATE expenses SET ' . implode('=?, ', $cols) . '=? WHERE id=?', [...$vals, $id]);
             q('DELETE FROM expense_allocations WHERE expense_id = ?', [$id]);
         } else {
-            q('INSERT INTO expenses (' . implode(',', $cols) . ') VALUES (' . rtrim(str_repeat('?,', count($cols)), ',') . ')', $vals);
+            q('INSERT INTO expenses (user_id,' . implode(',', $cols) . ') VALUES (?' . str_repeat(',?', count($cols)) . ')', [uid(), ...$vals]);
             $id = (int)db()->lastInsertId();
             if ($uuid) {
                 try { q('INSERT INTO saved_forms (client_uuid, expense_id) VALUES (?,?)', [$uuid, $id]); }

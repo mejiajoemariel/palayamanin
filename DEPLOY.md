@@ -26,4 +26,6 @@ Kept on the server only, never in Git:
 
 **Updating to corn:** back up the database the same way. The app adds five columns on the first visit and changes no record. The older version ignores them, but it would show corn crops as palay.
 
+**Updating to accounts (open signup):** back up the database first. On the first visit the app adds an owner to every farm, worker and expense, and gives all existing records to the first account, which becomes the admin. Then add `base_url` and `mail_from` to `app/config.php` and test **Forgot password**. Don't go back to an older version once other people have signed up: older versions show everyone's records to every login. To go back, restore the backup too.
+
 After that, every push to `main` updates the site. Your config and receipts stay as they are.

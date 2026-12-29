@@ -10,11 +10,11 @@ foreach ($active as $c) {
     $k = crop_key($c);
     $unsold[$k] = ['kg' => ($unsold[$k]['kg'] ?? 0) + max(0, $s['unsold_kg']), 'value' => ($unsold[$k]['value'] ?? 0) + $s['unsold_value']];
 }
-$recent = all('SELECT * FROM expenses ORDER BY expense_date DESC, id DESC LIMIT 6');
+$recent = all('SELECT * FROM expenses WHERE user_id = ? ORDER BY expense_date DESC, id DESC LIMIT 6', [uid()]);
 $setup = [
-    'farm' => (int)val('SELECT COUNT(*) FROM farms') > 0,
-    'parcel' => (int)val('SELECT COUNT(*) FROM parcels') > 0,
-    'cycle' => (int)val('SELECT COUNT(*) FROM crop_cycles') > 0,
+    'farm' => own_count('farms') > 0,
+    'parcel' => own_count('parcels') > 0,
+    'cycle' => own_count('crop_cycles') > 0,
 ];
 $due = due_tasks(7);
 $overdue = count(array_filter($due, fn($t) => task_state($t) === 'overdue'));

@@ -141,7 +141,7 @@ $corn = is_corn($c); $grain = grain($c); $checks = key_checks($c);
 
     <section class="card">
       <h2>Tasks</h2>
-      <p class="muted small"><?= $corn ? 'From the DA Region 2 corn guide and the BSWM fertilizer guide map. This is not your palay abono protocol, so check the bags with your technician or a soil test.' : 'From PalayCheck 2022 (Key Check numbers shown as KC) and your abono protocol.' ?> Rates are per hectare, multiplied by this crop's <?= num($c['area_ha'], 2) ?> ha. If you change the planting date or method, pending tasks move with it; tasks you marked done stay.</p>
+      <p class="muted small"><?= $corn ? 'From the DA Region 2 corn guide and the BSWM fertilizer guide map. This is not the palay abono protocol, so check the bags with your technician or a soil test.' : 'From PalayCheck 2022 (Key Check numbers shown as KC) and an Isabela farmer\'s abono protocol.' ?> Rates are per hectare, multiplied by this crop's <?= num($c['area_ha'], 2) ?> ha. If you change the planting date or method, pending tasks move with it; tasks you marked done stay.</p>
       <?php $groups = ['Overdue and due now' => [], 'Upcoming' => [], 'Done or skipped' => []];
         foreach ($tasks as $t) { $st = task_state($t); $groups[in_array($st, ['overdue', 'now'], true) ? 'Overdue and due now' : ($st === 'upcoming' ? 'Upcoming' : 'Done or skipped')][] = $t; } ?>
       <?php foreach ($groups as $g => $list): if (!$list) continue; ?>

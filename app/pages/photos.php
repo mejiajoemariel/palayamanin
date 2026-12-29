@@ -16,5 +16,5 @@ $where = '1=1'; $params = [];
 if ($cycleId) { $where .= ' AND ph.cycle_id = ?'; $params[] = $cycleId; }
 if ($problem) { $where .= ' AND d.problem = ?'; $params[] = $problem; }
 $photos = photos_list($where, $params);
-$used = array_column(all('SELECT DISTINCT d.problem FROM photos ph JOIN diary_entries d ON d.id = ph.diary_id WHERE d.problem IS NOT NULL'), 'problem');
+$used = array_column(all('SELECT DISTINCT d.problem FROM photos t JOIN diary_entries d ON d.id = t.diary_id ' . VIA_CYCLE . ' WHERE d.problem IS NOT NULL AND o.user_id = ?', [uid()]), 'problem');
 render('photos', compact('photos', 'cycles', 'cycleId', 'problem', 'used'), 'Photos');
