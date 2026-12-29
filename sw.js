@@ -1,7 +1,7 @@
 // Service worker: makes the app installable and readable without signal.
 // Bump VERSION (and ?v= in app/views/layout.php and offline.html) whenever a file in /assets changes.
 // Forms (POST) never pass through here. assets/pwa.js checks the signal before sending them.
-const VERSION = '7';
+const VERSION = '8';
 const STATIC = 'palay-static-' + VERSION;
 const PAGES = 'palay-pages'; // private farm records; deleted at logout
 const STATIC_FILES = ['offline.html', 'manifest.webmanifest', 'assets/app.css?v=' + VERSION, 'assets/app.js?v=' + VERSION,
@@ -103,6 +103,7 @@ async function warm(urls) {
       const res = await fetch(u, { headers: { 'X-Offline-Warm': '1' }, credentials: 'same-origin' });
       if (!res.ok || res.redirected) return; // logged out, or a server problem
       await keep(key, res, gen);
+      await new Promise((r) => setTimeout(r, 200)); // many phones at once must not flood the server
     } catch (err) { return; }
   }
 }
