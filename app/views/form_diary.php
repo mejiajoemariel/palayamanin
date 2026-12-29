@@ -1,6 +1,7 @@
 <?php
 $backTo = $id ? url('diary_entry', ['id' => $id]) : ($d['cycle_id'] ? url('cycle', ['id' => $d['cycle_id'], 'tab' => 'diary']) : url('diary'));
 $cy = array_column($cycles, null, 'id')[$d['cycle_id']] ?? null;
+$hasCorn = (bool)array_filter($cycles, 'is_corn');
 $ph = $cy ? crop_phase($cy, $d['entry_date'] ?: date('Y-m-d')) : null;
 ?>
 <p class="crumbs"><a href="<?= h($backTo) ?>">Back</a></p>
@@ -11,12 +12,10 @@ $ph = $cy ? crop_phase($cy, $d['entry_date'] ?: date('Y-m-d')) : null;
   <label>Crop<select name="cycle_id" id="cycle_id" required><?= opts(array_combine(array_column($cycles, 'id'), array_map('cycle_label', $cycles)), $d['cycle_id'], true) ?></select></label>
   <label>Date<input type="date" name="entry_date" id="entry_date" required max="<?= date('Y-m-d') ?>" value="<?= h($d['entry_date']) ?>"></label>
   <label class="full">What did you see?<select name="problem" id="problem"><option value="">No problem, just field notes</option>
-    <?php foreach (KINDS as $kind => $title): $list = array_filter(PROBLEMS, fn($p) => $p['kind'] === $kind); ?>
-    <optgroup label="<?= h($title) ?>"><?php foreach ($list as $code => $p): ?><option value="<?= $code ?>"<?= $d['problem'] === $code ? ' selected' : '' ?>><?= h(problem_name($code)) ?><?= $ph !== null && in_array($ph, $p['phases'], true) && $kind !== 'nutrient' ? ' · common now' : '' ?></option><?php endforeach; ?></optgroup>
-    <?php endforeach; ?></select><small id="signs"><?= h($d['problem'] ? PROBLEMS[$d['problem']]['signs'] : '') ?></small></label>
+    <?= problem_options($cy ? problems_for($cy) : ALL_PROBLEMS, $d['problem'], $ph) ?></select><small id="signs"><?= h($d['problem'] ? ALL_PROBLEMS[$d['problem']]['signs'] : '') ?></small></label>
   <div class="full form-grid" id="count-wrap"<?= $d['problem'] ? '' : ' hidden' ?>>
     <label>What did you count?<select name="measure" id="measure"><?php foreach ($d['problem'] ? problem_measures($d['problem']) : [] as $m): ?><option value="<?= $m ?>"<?= $d['measure'] === $m ? ' selected' : '' ?>><?= h(MEASURES[$m][0]) ?></option><?php endforeach; ?></select></label>
-    <label>Count<input name="count_value" id="count_value" value="<?= h(is_post() ? ($_POST['count_value'] ?? '') : ($d['count_value'] !== null ? short_num($d['count_value']) : '')) ?>" placeholder="e.g. 12, 8, 15"><small>Several counts are averaged. Walk a diagonal and check at least 10 hills.</small></label>
+    <label>Count<input name="count_value" id="count_value" value="<?= h(is_post() ? ($_POST['count_value'] ?? '') : ($d['count_value'] !== null ? short_num($d['count_value']) : '')) ?>" placeholder="e.g. 12, 8, 15"><small>Several counts are averaged. Walk a diagonal and check at least 10 hills<?= $hasCorn ? ' of palay, or 10 corn plants in each of 5 spots' : '' ?>.</small></label>
     <p class="full verdict" id="verdict" aria-live="polite" hidden></p>
   </div>
   <label class="full">Notes<textarea name="notes" id="notes" placeholder="Where in the field, how it looks, what the neighbors have"><?= h($d['notes']) ?></textarea></label>
@@ -31,4 +30,4 @@ $ph = $cy ? crop_phase($cy, $d['entry_date'] ?: date('Y-m-d')) : null;
     <span class="small muted" id="gps-text" aria-live="polite"><?= $d['lat'] !== null ? h($d['lat'] . ', ' . $d['lng']) : '' ?></span></div>
   <div class="row-actions full"><button class="btn primary" type="submit">Save entry</button><a class="btn ghost" href="<?= h($backTo) ?>">Cancel</a></div>
 </form>
-<script type="application/json" id="diary-data"><?= json_encode(['info' => $info, 'limits' => $limits], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
+<script type="application/json" id="diary-data"><?= json_encode(($hasCorn ? ['cropOf' => array_map('crop_key', array_column($cycles, null, 'id')), 'options' => ['palay' => problem_options(PROBLEMS, null, null), 'corn' => problem_options(CORN_PROBLEMS, null, null)]] : []) + ['info' => $info, 'limits' => $limits], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>

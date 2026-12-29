@@ -29,12 +29,14 @@ function growth_days(array $c): ?array {
     $a = crop_anchors($c);
     if (!$a) return null;
     $d = fn(string $x) => days_between($a['plant'], $x);
+    if (is_corn($c)) return ['tp' => false, 'unit' => 'DAP', 'fl' => $d($a['silk']), 'hv' => $d($a['harvest'])];
     return ['tp' => $a['tp'], 'unit' => $a['tp'] ? 'DAT' : 'DAS', 'pi' => $d($a['pi']), 'fl' => $d($a['flower']), 'hv' => $d($a['harvest']),
         'drain' => $d($a['harvest']) - (($c['season'] ?? '') === 'Wet' ? 14 : 7)];
 }
 
 /** Target pieces for a chart: [from day, to day, min or null, max or null, label, estimate?]. */
 function growth_targets(array $c, string $key, ?float $height = null): array {
+    if (is_corn($c)) return corn_growth_targets($c, $key, $height);
     $g = growth_days($c);
     if (!$g) return [];
     return match ($key) {
@@ -48,6 +50,7 @@ function growth_targets(array $c, string $key, ?float $height = null): array {
 
 /** Is one reading on track? Returns [ok | low | high | info, sentence]. */
 function growth_judge(array $c, string $key, float $v, string $date, ?float $height = null): array {
+    if (is_corn($c)) return corn_growth_judge($c, $key, $v, $date, $height);
     $g = growth_days($c);
     if (!$g) return ['info', 'Add the planting date to compare with the target.'];
     $d = days_between($c['planting_date'], $date); $tp = $g['tp'];
@@ -92,6 +95,7 @@ function growth_judge(array $c, string $key, float $v, string $date, ?float $hei
 
 /** Key Check that a measurement answers, and its result (null when JM must decide). */
 function growth_key_check(array $c, string $key, float $v, string $date): ?array {
+    if (is_corn($c)) return corn_growth_key_check($c, $key, $v, $date);
     $j = growth_judge($c, $key, $v, $date)[0];
     if ($key === 'density') return [4, $j === 'ok' ? 'met' : ($j === 'low' ? 'not_met' : null), short_num($v) . (is_transplanted($c) ? ' hills per m²' : ' plants per m²')];
     if ($key === 'panicles') return [5, $j === 'low' ? 'not_met' : null, short_num($v) . ' panicles per m²']; // also needs no deficiency signs
@@ -102,7 +106,7 @@ function growth_key_check(array $c, string $key, float $v, string $date): ?array
 function growth_chart(array $c, string $key, array $logs, ?float $height): string {
     $g = growth_days($c);
     if (!$g) return '';
-    [$label, $unit] = GROWTH[$key];
+    [$label, $unit] = growth_items($c)[$key];
     $pts = [];
     foreach ($logs as $l) if ($l[$key] !== null) $pts[] = [days_between($c['planting_date'], $l['obs_date']), (float)$l[$key], $l['obs_date']];
     $tg = growth_targets($c, $key, $height);

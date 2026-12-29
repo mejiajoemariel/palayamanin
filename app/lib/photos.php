@@ -47,7 +47,7 @@ function unlink_photos(array $files): void {
 }
 
 function photos_list(string $where, array $params): array {
-    return all("SELECT ph.*, c.season, c.year, c.variety, c.planting_method, c.planting_date, c.sowing_date, c.maturity_days, p.name AS parcel_name, d.problem
+    return all("SELECT ph.*, " . crop_col() . ", c.season, c.year, c.variety, c.planting_method, c.planting_date, c.sowing_date, c.maturity_days, p.name AS parcel_name, d.problem
         FROM photos ph JOIN crop_cycles c ON c.id = ph.cycle_id JOIN parcels p ON p.id = c.parcel_id LEFT JOIN diary_entries d ON d.id = ph.diary_id
         WHERE $where ORDER BY ph.taken_on DESC, ph.id DESC LIMIT 300", $params);
 }

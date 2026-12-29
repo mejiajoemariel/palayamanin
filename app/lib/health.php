@@ -19,6 +19,7 @@ const MEASURES = [
     'sqm' => ['Insects per m²', 'per m²'], 'leaves' => ['% of leaves damaged', '%'], 'tillers' => ['% of area with damaged tillers', '%'],
     'panicles' => ['% of area with damaged panicles', '%'], 'field' => ['% of field affected', '%'],
     'leafblast' => ['% of field with leaf blast', '%'], 'neckblast' => ['% neck blast', '%'], 'weeds' => ['% of area covered by weeds', '%'],
+    'plants' => ['% of plants with fresh damage', '%'], 'eggs100' => ['Egg masses per 100 plants', 'per 100 plants'], 'ears' => ['% of ears damaged', '%'], // corn
 ];
 const PLANTHOPPER_LIMITS = ['hill' => [[[1], 25], [[2, 3, 4, 5], 50], [[6, 7], 100]]];
 const PROBLEMS = [
@@ -169,6 +170,7 @@ function days_between(string $a, string $b): int { return (int)round((strtotime(
 
 /** Crop phase (index in PHASES) on a date, or null without a planting date. Mid-tillering from 21 DAT or 30 DAS is an estimate. */
 function crop_phase(array $c, string $date): ?int {
+    if (is_corn($c)) return corn_phase($c, $date);
     $a = crop_anchors($c);
     if (!$a) return null;
     $d = days_between($a['plant'], $date); $das = days_between($a['sow'], $date);
@@ -181,19 +183,20 @@ function crop_phase(array $c, string $date): ?int {
 
 function problem_name(?string $code): string {
     if ($code === null) return 'Field notes';
-    $p = PROBLEMS[$code] ?? null;
+    $p = ALL_PROBLEMS[$code] ?? null;
     return $p ? $p['name'] . ($p['local'] ? ' (' . $p['local'] . ')' : '') : $code;
 }
 function problem_measures(string $code): array {
-    $p = PROBLEMS[$code];
+    $p = ALL_PROBLEMS[$code];
     return isset($p['limits']) ? array_keys($p['limits']) : ($p['measures'] ?? ['field']);
 }
 
 /** The PalayCheck limit for one count on one day: ['limit' => ?float, 'text' => why or what, 'also' => extra condition]. */
 function problem_limit(array $c, string $code, string $measure, string $date): array {
-    $p = PROBLEMS[$code];
+    $p = ALL_PROBLEMS[$code];
     $phase = crop_phase($c, $date);
     $none = fn(string $t) => ['limit' => null, 'text' => $t, 'also' => ''];
+    $names = phase_names($c); $who = is_corn($c) ? 'the guides' : 'PalayCheck'; $has = is_corn($c) ? 'have' : 'has';
     if ($phase === null) return $none('Add the planting date to this crop to check the limit.');
     if ($code === 'weeds') {
         $d = days_between($c['planting_date'], $date);
@@ -201,15 +204,15 @@ function problem_limit(array $c, string $code, string $measure, string $date): a
         return $d >= 0 && $d <= 40 ? ['limit' => 5.0, 'text' => '0 to 40 DAS', 'also' => ''] : $none('PalayCheck sets the weed limit only for 0 to 40 DAS.');
     }
     foreach ($p['limits'][$measure] ?? [] as $l) {
-        if (in_array($phase, $l[0], true)) return ['limit' => (float)$l[1], 'text' => strtolower(PHASES[$phase]), 'also' => $l[2] ?? ''];
+        if (in_array($phase, $l[0], true)) return ['limit' => (float)$l[1], 'text' => strtolower($names[$phase]), 'also' => $l[2] ?? ''];
     }
-    if (isset($p['limits'][$measure])) return $none('PalayCheck has no limit for this count at ' . strtolower(PHASES[$phase]) . '.');
-    return $none($p['no_limit'] ?? 'No PalayCheck limit to compare with. Watch if it spreads.');
+    if (isset($p['limits'][$measure])) return $none((is_corn($c) && isset($p['no_limit']) ? $p['no_limit'] : ucfirst($who) . " $has no limit for this count at " . strtolower($names[$phase]) . '.'));
+    return $none($p['no_limit'] ?? (is_corn($c) ? 'No official limit to compare with. Watch if it spreads.' : 'No PalayCheck limit to compare with. Watch if it spreads.'));
 }
 
 /** over | check | below | none, with a sentence for JM. */
 function judge(array $c, string $code, ?string $measure, mixed $count, string $date): array {
-    if (!isset(PROBLEMS[$code])) return ['state' => 'none', 'text' => ''];
+    if (!isset(ALL_PROBLEMS[$code])) return ['state' => 'none', 'text' => ''];
     if ($measure === null || $count === null || $count === '') return ['state' => 'none', 'text' => 'Not counted yet.'];
     $l = problem_limit($c, $code, $measure, $date);
     if ($l['limit'] === null) return ['state' => 'none', 'text' => $l['text']];
@@ -222,7 +225,7 @@ function short_num(mixed $n): string { return rtrim(rtrim(number_format((float)$
 function count_text(?string $measure, mixed $n): string {
     if ($n === null || $n === '' || !isset(MEASURES[$measure ?? ''])) return '';
     [$label, $unit] = MEASURES[$measure];
-    return $unit === '%' ? short_num($n) . '%' . substr($label, 1) : short_num($n) . ' ' . $unit . ($measure === 'eggs' ? ' (egg masses)' : '');
+    return $unit === '%' ? short_num($n) . '%' . substr($label, 1) : short_num($n) . ' ' . $unit . (in_array($measure, ['eggs', 'eggs100'], true) ? ' (egg masses)' : '');
 }
 function judge_chip(array $j): string {
     $l = ['over' => ['Over the limit', 'bad'], 'check' => ['Check further', 'warn'], 'below' => ['Below the limit', 'on']][$j['state']] ?? null;

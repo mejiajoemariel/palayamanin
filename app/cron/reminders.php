@@ -11,6 +11,9 @@ date_default_timezone_set($GLOBALS['config']['timezone'] ?? 'Asia/Manila');
 require APP_DIR . '/lib/helpers.php';
 require APP_DIR . '/lib/finance.php';
 require APP_DIR . '/lib/calendar.php';
+require APP_DIR . '/lib/upgrade.php';
+require APP_DIR . '/lib/health.php';
+require APP_DIR . '/lib/corn.php';
 
 $to = config('reminder_email');
 if (!$to) { echo "No reminder_email in config.php; nothing sent.\n"; exit(0); }
@@ -22,14 +25,14 @@ if (!$tasks) { echo "Nothing due.\n"; exit(0); }
 $lines = [];
 $crop = null;
 foreach ($tasks as $t) {
-    $label = $t['season'] . ' ' . $t['year'] . ' · ' . $t['parcel_name'];
+    $label = $t['season'] . ' ' . $t['year'] . ' · ' . (is_corn($t) ? 'Corn · ' : '') . $t['parcel_name'];
     if ($label !== $crop) { $lines[] = ''; $lines[] = strtoupper($label); $crop = $label; }
     $state = task_state($t) === 'overdue' ? 'OVERDUE ' : (task_state($t) === 'now' ? 'Due now ' : 'Soon    ');
-    $lines[] = '- ' . $state . due_text($t) . ': ' . $t['title'] . ($t['key_check'] ? ' (KC' . $t['key_check'] . ')' : '');
+    $lines[] = '- ' . $state . due_text($t) . ': ' . $t['title'] . ($t['key_check'] ? ' (' . key_check_tag($t, (int)$t['key_check']) . ')' : '');
     if ($t['details']) $lines[] = '    ' . $t['details'];
 }
 $overdue = count(array_filter($tasks, fn($t) => task_state($t) === 'overdue'));
-$subject = 'Palay tasks: ' . count($tasks) . ' due' . ($overdue ? ", $overdue overdue" : '');
+$subject = 'Farm tasks: ' . count($tasks) . ' due' . ($overdue ? ", $overdue overdue" : '');
 $body = "Magandang umaga! These farm tasks are due now or in the next 2 days:\n" . implode("\n", $lines)
     . "\n\nOpen Palay Farm Diary to mark them done.\n";
 $from = config('mail_from') ?: $to;
