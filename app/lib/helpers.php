@@ -23,11 +23,19 @@ function db(): PDO {
     static $pdo = null;
     if ($pdo === null) {
         $dsn = 'mysql:host=' . config('db_host') . ';dbname=' . config('db_name') . ';charset=utf8mb4';
-        $pdo = new PDO($dsn, config('db_user'), config('db_pass'), [
+        $options = [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
-        ]);
+        ];
+        // Hostinger refuses more than 20 new connections in one second (error 2002). Wait a moment and try again.
+        for ($try = 1; $pdo === null; $try++) {
+            try { $pdo = new PDO($dsn, config('db_user'), config('db_pass'), $options); }
+            catch (PDOException $e) {
+                if ($try >= 6 || (int)$e->getCode() !== 2002) throw $e;
+                usleep(random_int(300, 900) * 1000);
+            }
+        }
     }
     return $pdo;
 }
