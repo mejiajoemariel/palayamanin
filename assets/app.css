@@ -259,3 +259,9 @@ details summary { cursor: pointer; margin: 14px 0 6px; }
   .sticky-save { bottom: calc(70px + env(safe-area-inset-bottom)); }
   .bottom-nav a { min-width: 64px; }
 }
+
+/* Installed app and weak signal */
+.outbox .btn { margin-left: 4px; }
+.outbox li { margin-bottom: 6px; }
+.outbox summary { margin: 0; }
+.form-note { grid-column: 1 / -1; margin: 12px 0 0; }

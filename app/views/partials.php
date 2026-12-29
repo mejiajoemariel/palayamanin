@@ -52,3 +52,12 @@ function task_item(array $t, string $back, bool $showCrop = false): string {
     if ($t['code'] === null) $out .= $form('delete', 'Delete', 'link danger');
     return $out . '</div></li>';
 }
+
+/** "Install" card. Stays hidden until assets/pwa.js knows the device and that the app isn't installed yet. */
+function install_card(): string {
+    return '<div class="card narrow" id="install-card" hidden><h2>Put the app on your home screen</h2>'
+        . '<p data-ios hidden>In Safari, tap <b>Share</b> (it may be under the <b>•••</b> button), then <b>Add to Home Screen</b>, then <b>Add</b>.</p>'
+        . '<p data-other hidden>In your browser menu, choose <b>Install app</b> or <b>Add to Home screen</b>.</p>'
+        . '<button class="btn primary" type="button" hidden>Install app</button>'
+        . '<p class="muted small">Your main pages can then be read without signal, and new expenses wait on the device until there is signal. Logging out removes the saved pages. Expenses not yet sent stay until you log in again.</p></div>';
+}

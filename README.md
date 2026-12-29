@@ -71,6 +71,16 @@ Upload the new files over the old ones, but keep your `app/config.php`. Then run
 
 Open each crop and click **Save** once to build its calendar.
 
+## Install on a phone and use without signal
+
+Open the site on the phone, log in, then go to **More → Put the app on your home screen**. On iPhone this is Safari's **Share → Add to Home Screen**. Log in once inside the installed app while you have signal.
+
+- **Reading:** the main pages and up to 6 active crops are kept on the device, with the time they were saved.
+- **Adding expenses:** a new expense saved without signal (receipt included) waits on the device. It is sent the next time you open the app with signal while logged in. It is recorded only once, even if it is sent twice.
+- **Everything else** (harvest, sales, bale, tasks, edits) needs signal. The app checks first and keeps what you typed on the page.
+- **Privacy:** saved pages can be read by anyone who can unlock the phone, without the app password. Logging out deletes them. Expenses not yet sent stay until you log in again.
+- When a file in `assets/` changes, raise `VERSION` in `sw.js` and the `?v=` numbers in `app/views/layout.php` and `offline.html`.
+
 ## Safety
 
 - The web can only reach `public_html`. Your config and receipt photos stay outside it, and receipts open only when you are logged in.
@@ -79,4 +89,4 @@ Open each crop and click **Save** once to build its calendar.
 
 ## Planned for later phases
 
-Phase 3: monitoring against PhilRice targets, farm diary with photos, pest thresholds and IPM, treatment follow-ups. Phase 4: dashboard and reports. Phase 5: offline use, Filipino labels.
+Phase 3: monitoring against PhilRice targets, farm diary with photos, pest thresholds and IPM, treatment follow-ups. Phase 4: dashboard and reports. Phase 5: Filipino labels.

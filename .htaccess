@@ -4,6 +4,13 @@ DirectoryIndex index.php
 <IfModule mod_headers.c>
   Header always set X-Content-Type-Options "nosniff"
 </IfModule>
+AddType application/manifest+json .webmanifest
+# Browsers must always check for a new service worker, or updates arrive late
+<FilesMatch "^(sw\.js|offline\.html|manifest\.webmanifest)$">
+  <IfModule mod_headers.c>
+    Header set Cache-Control "no-cache"
+  </IfModule>
+</FilesMatch>
 RewriteEngine On
 # Always use https (the subdomain has SSL)
 RewriteCond %{HTTPS} off

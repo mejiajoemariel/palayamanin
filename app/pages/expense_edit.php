@@ -19,7 +19,21 @@ if ($id) {
 }
 $errors = [];
 
+// Expenses saved on the phone without signal are sent later by assets/pwa.js, which wants a JSON answer.
+$isSync = isset($_SERVER['HTTP_X_OFFLINE_SYNC']);
+$answer = function (array $data, int $status = 200): never { http_response_code($status); header('Content-Type: application/json'); echo json_encode($data); exit; };
+$uuid = !$id && preg_match('/^[0-9a-f]{32}$/', (string)($_POST['client_uuid'] ?? '')) ? (string)$_POST['client_uuid'] : null;
+$alreadySaved = function () use ($isSync, $answer, $back): never {
+    if ($isSync) $answer(['ok' => true]);
+    flash('This expense was already saved.');
+    redirect($back);
+};
+
 if (is_post()) {
+    if ($uuid) {
+        q('CREATE TABLE IF NOT EXISTS saved_forms (client_uuid CHAR(32) PRIMARY KEY, expense_id INT UNSIGNED NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+        if (val('SELECT 1 FROM saved_forms WHERE client_uuid = ?', [$uuid])) $alreadySaved();
+    }
     $e = array_merge($e, [
         'expense_date' => post_date('expense_date'), 'stage' => in_array($_POST['stage'] ?? '', STAGES, true) ? $_POST['stage'] : null,
         'category' => in_array($_POST['category'] ?? '', CATEGORIES, true) ? $_POST['category'] : null,
@@ -87,15 +101,26 @@ if (is_post()) {
         } else {
             q('INSERT INTO expenses (' . implode(',', $cols) . ') VALUES (' . rtrim(str_repeat('?,', count($cols)), ',') . ')', $vals);
             $id = (int)db()->lastInsertId();
+            if ($uuid) {
+                try { q('INSERT INTO saved_forms (client_uuid, expense_id) VALUES (?,?)', [$uuid, $id]); }
+                catch (PDOException $ex) { // the same entry arrived twice at once
+                    db()->rollBack();
+                    if ($newFile) @unlink(config('upload_dir') . '/' . $newFile);
+                    if ($ex->getCode() === '23000') $alreadySaved();
+                    throw $ex;
+                }
+            }
         }
         foreach ($alloc as $cid => $amt) q('INSERT INTO expense_allocations (expense_id, cycle_id, amount) VALUES (?,?,?)', [$id, $cid, $amt]);
         db()->commit();
         if ($oldFile && $oldFile !== $e['receipt_file']) @unlink(config('upload_dir') . '/' . basename($oldFile));
+        if ($isSync) $answer(['ok' => true]);
         flash('Expense saved.');
         if (!empty($_POST['add_another'])) redirect(url('expense_edit', ['cycle_id' => array_key_first($alloc)]));
         redirect($back);
     } elseif ($newFile) {
         @unlink(config('upload_dir') . '/' . $newFile);
     }
+    if ($isSync) $answer(['errors' => $errors], 422);
 }
 render('form_expense', compact('e', 'id', 'cycles', 'alloc', 'mode', 'errors', 'back'), $id ? 'Edit expense' : 'Add expense');

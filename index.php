@@ -15,9 +15,9 @@ $routes = [
     'cycles' => 'cycles', 'cycle_edit' => 'cycle_edit', 'cycle' => 'cycle',
     'expenses' => 'expenses', 'expense_edit' => 'expense_edit', 'receipt' => 'receipt',
     'workers' => 'workers', 'worker_edit' => 'worker_edit', 'slip' => 'slip',
-    'report' => 'report', 'tasks' => 'tasks', 'task' => 'task', 'more' => 'more', 'delete' => 'delete', 'quick' => 'quick',
+    'report' => 'report', 'tasks' => 'tasks', 'task' => 'task', 'more' => 'more', 'delete' => 'delete', 'quick' => 'quick', 'ping' => 'ping',
 ];
-$public = ['login', 'setup'];
+$public = ['login', 'setup', 'ping'];
 
 $page = (string)($_GET['p'] ?? 'dashboard');
 if (!isset($routes[$page])) $page = 'dashboard';

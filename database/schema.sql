@@ -195,3 +195,10 @@ CREATE TABLE key_check_results (
   FOREIGN KEY (cycle_id) REFERENCES crop_cycles(id) ON DELETE CASCADE,
   UNIQUE (cycle_id, key_check)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Remembers which expenses were already sent, so a resend over weak signal is not recorded twice.
+CREATE TABLE IF NOT EXISTS saved_forms (
+  client_uuid CHAR(32) PRIMARY KEY,
+  expense_id INT UNSIGNED NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
