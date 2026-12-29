@@ -24,4 +24,6 @@ Kept on the server only, never in Git:
 
 **Updating to Phase 3:** first make a database backup (hPanel → Databases → phpMyAdmin → Export). Then update the files. The app adds its six new tables on the first visit. Going back to the older version is safe: it ignores the new tables.
 
+**Updating to corn:** back up the database the same way. The app adds five columns on the first visit and changes no record. The older version ignores them, but it would show corn crops as palay.
+
 After that, every push to `main` updates the site. Your config and receipts stay as they are.

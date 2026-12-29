@@ -22,6 +22,7 @@ const KEY_CHECKS = [
 
 /** Dates that anchor the calendar. Null when the crop has no planting date yet. */
 function crop_anchors(array $c): ?array {
+    if (is_corn($c)) return corn_anchors($c);
     if (empty($c['planting_date'])) return null;
     $tp = is_transplanted($c);
     $sowEstimated = $tp && empty($c['sowing_date']);
@@ -51,6 +52,7 @@ function crop_stages(array $c): array {
         ['Dough', $fl + 17, $m - 8, 'Ripening', 'Grain contents turn soft then hard.'],
         ['Mature', $m - 7, $m, 'Ripening', '80–85% of grains straw-colored; grain moisture 20–25%.'],
     ];
+    if (is_corn($c)) $rows = corn_stage_rows($m);
     $today = date('Y-m-d');
     $out = [];
     foreach ($rows as [$name, $from, $to, $phase, $looks]) {
@@ -72,6 +74,7 @@ function current_stage(array $c): ?array {
  * method: both | tp (transplanted) | ds (direct seeded). Rates are per hectare and are multiplied by the crop area.
  */
 function task_templates(array $c): array {
+    if (is_corn($c)) return corn_task_templates($c);
     $wet = ($c['season'] ?? '') === 'Wet';
     $t = [
         // Pre-planting and land preparation
@@ -172,7 +175,7 @@ function sync_tasks(int $cycleId): int {
 
 /** Pending tasks of current crops: overdue (up to 14 days) or starting within $days days. */
 function due_tasks(int $days = 7, ?int $cycleId = null): array {
-    $sql = "SELECT t.*, c.season, c.year, p.name AS parcel_name, c.variety FROM cycle_tasks t
+    $sql = "SELECT t.*, " . crop_col() . ", c.season, c.year, p.name AS parcel_name, c.variety FROM cycle_tasks t
         JOIN crop_cycles c ON c.id = t.cycle_id JOIN parcels p ON p.id = c.parcel_id
         WHERE t.status = 'pending' AND c.status <> 'Closed' AND t.due_start <= ? AND t.due_end >= ? " . ($cycleId ? 'AND t.cycle_id = ? ' : '') .
         'ORDER BY t.due_end, t.due_start, t.sort';

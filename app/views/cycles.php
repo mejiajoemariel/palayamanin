@@ -13,6 +13,7 @@
   <a class="card cycle-card" href="<?= url('cycle', ['id' => $c['id']]) ?>">
     <div class="cc-top">
       <span class="chip <?= $c['status'] === 'Active' ? 'on' : '' ?>"><?= h($c['status']) ?></span>
+      <?= is_corn($c) ? crop_chip($c) : '' ?>
       <span class="muted"><?= h($c['farm_name']) ?></span>
     </div>
     <?= age_badge($c) ?>

@@ -11,7 +11,7 @@ const STAGES = [
 ];
 const CATEGORIES = [
     'Seeds', 'Labor (cash wages)', 'Machine rental', 'Fertilizer', 'Pesticide / herbicide / molluscicide',
-    'Irrigation fee / fuel', 'Harvester / thresher fee', 'Sacks, hauling, drying', 'Land rent', 'Food for workers', 'Other',
+    'Irrigation fee / fuel', 'Harvester / thresher fee', 'Sheller / dryer fee', 'Sacks, hauling, drying', 'Land rent', 'Food for workers', 'Other',
 ];
 const IRRIGATION = ['Irrigated (NIA / communal)', 'Pump / shallow tube well', 'Rainfed', 'Other'];
 const METHODS = ['Transplanted', 'Direct seeded (wet)', 'Direct seeded (dry)'];
@@ -114,7 +114,7 @@ function opts(array $items, mixed $selected, bool $assoc = false): string {
 }
 
 function cycle_label(array $c): string {
-    return $c['season'] . ' ' . $c['year'] . ' · ' . ($c['parcel_name'] ?? '') . ($c['variety'] ? ' · ' . $c['variety'] : '');
+    return $c['season'] . ' ' . $c['year'] . ' · ' . (is_corn($c) ? 'Corn · ' : '') . ($c['parcel_name'] ?? '') . ($c['variety'] ? ' · ' . $c['variety'] : '');
 }
 function cycles_list(bool $activeOnly = false): array {
     return all('SELECT c.*, p.name AS parcel_name, f.name AS farm_name FROM crop_cycles c
@@ -126,10 +126,16 @@ function get_cycle(int $id): ?array {
     return one('SELECT c.*, p.name AS parcel_name, p.area_ha AS parcel_area, f.name AS farm_name FROM crop_cycles c
         JOIN parcels p ON p.id = c.parcel_id JOIN farms f ON f.id = p.farm_id WHERE c.id = ?', [$id]);
 }
-function is_transplanted(array $c): bool { return str_starts_with((string)($c['planting_method'] ?? ''), 'Transplanted'); }
+/** Palay only. Corn is always planted straight in the field. */
+function is_transplanted(array $c): bool { return !is_corn($c) && str_starts_with((string)($c['planting_method'] ?? ''), 'Transplanted'); }
+
+/** 'transplanted', 'sown' or 'planted'; with $ing 'transplanting', 'sowing' or 'planting'. */
+function plant_word(array $c, bool $ing = false): string {
+    return is_transplanted($c) ? ($ing ? 'transplanting' : 'transplanted') : (is_corn($c) ? ($ing ? 'planting' : 'planted') : ($ing ? 'sowing' : 'sown'));
+}
 
 /**
- * Crop age for a cycle. Transplanted: days after transplanting (DAT). Direct seeded: days after sowing (DAS).
+ * Crop age for a cycle. Transplanted: days after transplanting (DAT). Direct seeded: days after sowing (DAS). Corn: days after planting (DAP).
  * Expected harvest counts maturity days from sowing. For a transplanted crop without a seedbed sowing date,
  * sowing is estimated as 21 days before transplanting (typical seedling age) and the result is marked as an estimate.
  */
@@ -144,9 +150,10 @@ function crop_age(array $c, ?string $today = null): ?array {
     elseif (!empty($c['sowing_date'])) $sow = $c['sowing_date'];
     else { $sow = date('Y-m-d', strtotime($c['planting_date'] . ' -21 days')); $estimated = true; }
     $das = $diff($sow, $today);
-    $mat = (int)($c['maturity_days'] ?? 0);
+    $mat = (int)($c['maturity_days'] ?? 0) ?: (is_corn($c) ? (int)(corn_hybrid($c['variety'] ?? null)['days'] ?? 0) : 0);
+    [$unit, $long] = $tp ? ['DAT', 'days after transplanting'] : (is_corn($c) ? ['DAP', 'days after planting'] : ['DAS', 'days after sowing']);
     return [
-        'days' => $days, 'unit' => $tp ? 'DAT' : 'DAS', 'long' => $tp ? 'days after transplanting' : 'days after sowing',
+        'days' => $days, 'unit' => $unit, 'long' => $long,
         'das' => $das, 'das_known' => !$estimated, 'transplanted' => $tp,
         'harvest_date' => $mat ? date('Y-m-d', strtotime($sow . " +$mat days")) : null,
         'days_to_harvest' => $mat ? $mat - $das : null, 'pct' => $mat ? max(0, min(100, $das / $mat * 100)) : null,
@@ -158,14 +165,16 @@ function crop_age(array $c, ?string $today = null): ?array {
 function age_badge(array $c): string {
     $a = crop_age($c);
     if (!$a || ($c['status'] ?? 'Active') !== 'Active') return '';
-    if ($a['days'] < 0) return '<span class="age-badge soon">' . ($a['transplanted'] ? 'Transplant' : 'Sowing') . ' in ' . -$a['days'] . ' d</span>';
+    if ($a['days'] < 0) return '<span class="age-badge soon">' . ($a['transplanted'] ? 'Transplant' : ucfirst(plant_word($c, true))) . ' in ' . -$a['days'] . ' d</span>';
     return '<span class="age-badge" title="' . h($a['long']) . '"><b>' . $a['days'] . '</b> ' . $a['unit'] . '</span>';
 }
 
 /** Screens the phone keeps for reading without signal (see sw.js). */
 function offline_pages(): array {
     $urls = array_map(fn($p) => url($p), ['dashboard', 'expense_edit', 'tasks', 'cycles', 'quick', 'more', 'expenses', 'workers', 'report', 'farms', 'guide', ...(has_diary() ? ['diary'] : [])]);
-    foreach (array_slice(cycles_list(true), 0, 6) as $c) {
+    $current = cycles_list(true);
+    if (array_filter($current, 'is_corn')) $urls[] = url('guide', ['crop' => 'corn']);
+    foreach (array_slice($current, 0, 6) as $c) {
         foreach (['summary', 'calendar', 'checks', ...(has_diary() ? ['growth', 'diary'] : []), 'expenses', 'workers', 'harvest', 'sales'] as $tab) $urls[] = url('cycle', ['id' => $c['id'], 'tab' => $tab]);
     }
     return $urls;

@@ -9,11 +9,30 @@
   // Crop form: show seedbed sowing date only for transplanted crops, and relabel the planting date.
   var method = document.getElementById('planting_method');
   if (method) {
+    var crop = document.getElementById('crop'), variety = document.getElementById('variety'), days = document.getElementById('maturity_days'), filled = '';
+    var syncCrop = function () {
+      var isCorn = crop.value === 'corn', had = method.value;
+      method.textContent = '';
+      JSON.parse(method.getAttribute('data-methods'))[crop.value].forEach(function (m) { method.add(new Option(m, m, false, m === had)); });
+      document.querySelectorAll('[data-ph-corn]').forEach(function (i) { i.placeholder = i.getAttribute(isCorn ? 'data-ph-corn' : 'data-ph-palay'); });
+      document.querySelectorAll('[data-corn]').forEach(function (x) { x.hidden = !isCorn; });
+      if (!isCorn && filled && days.value === filled) days.value = ''; // a corn hybrid's maturity does not fit palay
+      if (isCorn) variety.setAttribute('list', 'hybrids'); else variety.removeAttribute('list');
+      syncMethod();
+    };
+    if (crop) {
+      crop.addEventListener('change', syncCrop);
+      variety.addEventListener('input', function () {
+        if (crop.value !== 'corn') return;
+        var o = Array.prototype.filter.call(document.getElementById('hybrids').options, function (x) { return x.value === variety.value; })[0];
+        if (o) days.value = filled = o.getAttribute('data-days');
+      });
+    }
     var syncMethod = function () {
-      var tp = method.value.indexOf('Transplanted') === 0;
+      var isCorn = crop && crop.value === 'corn', tp = !isCorn && method.value.indexOf('Transplanted') === 0;
       document.getElementById('sowing_wrap').hidden = !tp;
       var l = document.querySelector('[data-method-label]');
-      l.textContent = l.getAttribute(tp ? 'data-tp' : 'data-ds');
+      l.textContent = l.getAttribute(isCorn ? 'data-corn-label' : tp ? 'data-tp' : 'data-ds');
     };
     method.addEventListener('change', syncMethod);
     syncMethod();
@@ -105,7 +124,7 @@
       judge();
     };
     var judge = function () {
-      var p = data.info[prob.value], c = data.limits[$('cycle_id').value], l = p && c && c[prob.value][meas.value];
+      var p = data.info[prob.value], c = data.limits[$('cycle_id').value], l = p && c && c[prob.value] && c[prob.value][meas.value];
       verdict.hidden = !l; verdict.className = 'full verdict';
       if (!l) return;
       if ($('entry_date').value !== form.getAttribute('data-today')) { verdict.textContent = 'The limit for that date is checked when you save.'; return; }
@@ -117,6 +136,15 @@
       verdict.className += over ? (l.also ? ' check' : ' over') : ' below';
       verdict.textContent = (n.length > 1 ? 'Average ' + avg + '. ' : '') + (over ? 'Over the limit of ' + lim + '. ' + (l.also || 'Time to act.') : 'Not over the limit of ' + lim + '. Don\'t spray yet.');
     };
+    var shown = data.cropOf && data.cropOf[$('cycle_id').value];
+    $('cycle_id').addEventListener('change', function () { // palay and corn have different problems
+      var now = data.cropOf && data.cropOf[this.value];
+      if (!now || now === shown) return;
+      shown = now;
+      while (prob.children.length > 1) prob.lastElementChild.remove();
+      prob.insertAdjacentHTML('beforeend', data.options[now]); prob.value = '';
+      syncProblem();
+    });
     prob.addEventListener('change', syncProblem);
     ['cycle_id', 'measure', 'entry_date'].forEach(function (i) { $(i).addEventListener('change', judge); });
     count.addEventListener('input', judge);

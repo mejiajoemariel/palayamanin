@@ -3,13 +3,14 @@ $back = fn() => url('cycle', ['id' => $id, 'tab' => $tab]);
 $today = date('Y-m-d');
 $age = crop_age($c, $today);
 $noPrice = $s['price'] <= 0;
+$corn = is_corn($c); $grain = grain($c); $checks = key_checks($c);
 ?>
 <p class="crumbs"><a href="<?= url('cycles') ?>">Crops</a> / <?= h($c['farm_name']) ?></p>
 <div class="page-head">
   <div>
     <h1><?= h($c['season']) ?> season <?= h($c['year']) ?> · <?= h($c['parcel_name']) ?></h1>
-    <p class="muted"><?= h($c['variety'] ?: 'Variety not set') ?> · <?= num($c['area_ha'], 2) ?> ha · <?= h($c['planting_method']) ?>
-      <?php if ($c['planting_date']): ?> · <?= is_transplanted($c) ? 'transplanted' : 'sown' ?> <?= dmy($c['planting_date']) ?><?php endif; ?>
+    <p class="muted"><?= $corn ? crop_chip($c) . ' ' : '' ?><?= h($c['variety'] ?: 'Variety not set') ?> · <?= num($c['area_ha'], 2) ?> ha · <?= h($c['planting_method']) ?>
+      <?php if ($c['planting_date']): ?> · <?= plant_word($c) ?> <?= dmy($c['planting_date']) ?><?php endif; ?>
       <?= age_badge($c) ?>
       · <span class="chip <?= $c['status'] === 'Active' ? 'on' : '' ?>"><?= h($c['status']) ?></span></p>
   </div>
@@ -28,7 +29,7 @@ $noPrice = $s['price'] <= 0;
   <?php if ($c['status'] === 'Active' && ($stage || $due)): ?>
   <section class="card now-card">
     <div class="page-head"><div>
-      <?php if ($stage): ?><p class="eyebrow">Current stage</p><h2><?= h($stage['name']) ?> <?= age_badge($c) ?></h2><p class="small muted"><?= h($stage['looks']) ?> Key Checks met: <?= $kcMet ?> of 9.</p><?php endif; ?>
+      <?php if ($stage): ?><p class="eyebrow">Current stage</p><h2><?= h($stage['name']) ?> <?= age_badge($c) ?></h2><p class="small muted"><?= h($stage['looks']) ?> <?= $corn ? 'Corn checks' : 'Key Checks' ?> met: <?= $kcMet ?> of 9.</p><?php endif; ?>
     </div><a class="btn small ghost" href="<?= url('cycle', ['id' => $id, 'tab' => 'calendar']) ?>">Full calendar</a></div>
     <?php if ($due): ?><h3>Due this week</h3><ul class="tasks"><?php foreach ($due as $t) echo task_item($t, $back()); ?></ul><?php else: ?><p class="muted small">Nothing due in the next 7 days.</p><?php endif; ?>
   </section>
@@ -39,11 +40,11 @@ $noPrice = $s['price'] <= 0;
     <?= tile('True profit per ha', $s['gross_kg'] ? peso($s['true_profit_ha'], 0) : '—', 'after worker shares', $s['gross_kg'] ? sign_cls($s['true_profit_ha']) : '') ?>
     <?= tile('Cash profit per ha', ($s['paid'] || $s['expenses']) ? peso($s['cash_profit_ha'], 0) : '—', 'money in minus money out', sign_cls($s['cash_profit_ha'])) ?>
     <?= tile('Cost per kg', $s['cost_per_kg'] !== null ? '₱' . num($s['cost_per_kg']) : '—', 'expenses + shares') ?>
-    <?= tile('Unsold palay', $s['gross_kg'] ? num(max(0, $s['unsold_kg']), 0) . ' kg' : '—', $s['gross_kg'] ? 'worth ' . peso($s['unsold_value'], 0) : '') ?>
+    <?= tile('Unsold ' . $grain, $s['gross_kg'] ? num(max(0, $s['unsold_kg']), 0) . ' kg' : '—', $s['gross_kg'] ? 'worth ' . peso($s['unsold_value'], 0) : '') ?>
   </div>
 
   <?php if ($noPrice && $s['gross_kg']): ?>
-    <div class="flash warn">Worker shares and unsold palay have no peso value yet. Record a sale or <a href="<?= url('cycle_edit', ['id' => $id]) ?>">set a palay price per kg</a>.</div>
+    <div class="flash warn">Worker shares and unsold <?= $grain ?> have no peso value yet. Record a sale or <a href="<?= url('cycle_edit', ['id' => $id]) ?>">set a <?= $grain ?> price per kg</a>.</div>
   <?php endif; ?>
 
   <div class="grid2">
@@ -51,7 +52,7 @@ $noPrice = $s['price'] <= 0;
       <h2>Profit statement</h2>
       <table class="statement">
         <tr><td>Sales (<?= num($s['sold_kg'], 0) ?> kg)</td><td class="num"><?= peso($s['sales_total']) ?></td></tr>
-        <tr><td>Palay not sold, at ₱<?= num($s['price']) ?>/kg <small>(<?= h($s['price_source']) ?>; includes palay given to workers)</small></td><td class="num"><?= peso(max(0, $s['gross_kg'] - $s['sold_kg']) * $s['price']) ?></td></tr>
+        <tr><td><?= ucfirst($grain) ?> not sold, at ₱<?= num($s['price']) ?>/kg <small>(<?= h($s['price_source']) ?>; includes <?= $grain ?> given to workers)</small></td><td class="num"><?= peso(max(0, $s['gross_kg'] - $s['sold_kg']) * $s['price']) ?></td></tr>
         <tr class="sub"><td>Value of whole harvest</td><td class="num"><?= peso($s['harvest_value']) ?></td></tr>
         <tr><td>Less worker shares (<?= num($s['w']['pct'], 1) ?>% of gross, <?= num($s['w']['share_kg'], 0) ?> kg)</td><td class="num">−<?= peso($s['share_cost']) ?></td></tr>
         <tr><td>Less expenses</td><td class="num">−<?= peso($s['expenses']) ?></td></tr>
@@ -73,17 +74,17 @@ $noPrice = $s['price'] <= 0;
         <h2>Crop age</h2>
         <?php if ($c['status'] !== 'Active'): ?>
           <p><?= $s['gross_kg'] ? 'Harvested: ' . num($s['cavans'], 1) . ' cavans, ' . num($s['yield_t_ha'], 2) . ' t/ha.' : 'This crop is marked ' . h(strtolower($c['status'])) . '.' ?></p>
-          <?php if ($c['planting_date']): ?><p class="muted"><?= is_transplanted($c) ? 'Transplanted' : 'Sown' ?> <?= dmy($c['planting_date']) ?>.</p><?php endif; ?>
+          <?php if ($c['planting_date']): ?><p class="muted"><?= ucfirst(plant_word($c)) ?> <?= dmy($c['planting_date']) ?>.</p><?php endif; ?>
         <?php elseif (!$age): ?>
-          <p class="muted">Add the <?= is_transplanted($c) ? 'transplanting' : 'sowing' ?> date to see the crop's age and expected harvest.</p>
+          <p class="muted">Add the <?= plant_word($c, true) ?> date to see the crop's age and expected harvest.</p>
         <?php elseif ($age['days'] < 0): ?>
-          <p><?= is_transplanted($c) ? 'Transplanting' : 'Sowing' ?> is in <?= -$age['days'] ?> days (<?= dmy($c['planting_date']) ?>).</p>
+          <p><?= ucfirst(plant_word($c, true)) ?> is in <?= -$age['days'] ?> days (<?= dmy($c['planting_date']) ?>).</p>
         <?php else: ?>
           <p class="big-num"><?= $age['days'] ?> <small><?= $age['unit'] ?> · <?= h($age['long']) ?></small></p>
           <?php if ($age['transplanted']): ?><p class="muted"><?= $age['das_known'] ? $age['das'] . ' days from seedbed sowing (' . dmy($c['sowing_date']) . ')' : 'Add the seedbed sowing date for a better harvest estimate.' ?></p><?php endif; ?>
           <?php if ($age['pct'] !== null): ?>
             <div class="progress"><div style="width:<?= $age['pct'] ?>%"></div></div>
-            <p class="muted">Expected harvest around <?= dmy($age['harvest_date']) ?> (<?= (int)$c['maturity_days'] ?>-day variety, counted from sowing<?= $age['estimated'] ? '; estimate assumes 21-day seedlings' : '' ?>).</p>
+            <p class="muted">Expected harvest around <?= dmy($age['harvest_date']) ?> (<?= $corn ? crop_anchors($c)['maturity'] . '-day hybrid, counted from planting' : (int)$c['maturity_days'] . '-day variety, counted from sowing' ?><?= $age['estimated'] ? '; estimate assumes 21-day seedlings' : '' ?>).</p>
           <?php endif; ?>
         <?php endif; ?>
       </section>
@@ -101,7 +102,7 @@ $noPrice = $s['price'] <= 0;
 
 <?php elseif ($tab === 'calendar'): ?>
   <?php if (!$anchors): ?>
-    <div class="card empty"><h2>Add the planting date</h2><p>The calendar is built from the <?= is_transplanted($c) ? 'transplanting date (and seedbed sowing date)' : 'sowing date' ?> and the variety's maturity days.</p>
+    <div class="card empty"><h2>Add the planting date</h2><p>The calendar is built from the <?= is_transplanted($c) ? 'transplanting date (and seedbed sowing date)' : plant_word($c, true) . ' date' ?> and the variety's maturity days.</p>
       <a class="btn primary" href="<?= url('cycle_edit', ['id' => $id]) ?>">Edit crop</a></div>
   <?php else: ?>
     <section class="card">
@@ -125,7 +126,7 @@ $noPrice = $s['price'] <= 0;
       </div>
       <div class="legend small"><span><i class="sb-vegetative"></i>Vegetative</span><span><i class="sb-reproductive"></i>Reproductive</span><span><i class="sb-ripening"></i>Ripening</span></div>
       <div class="tablewrap"><table>
-        <thead><tr><th>Stage</th><th class="num">DAS</th><?php if ($anchors['tp']): ?><th class="num">DAT</th><?php endif; ?><th>Dates</th><th>What you see</th></tr></thead><tbody>
+        <thead><tr><th>Stage</th><th class="num"><?= $corn ? 'DAP' : 'DAS' ?></th><?php if ($anchors['tp']): ?><th class="num">DAT</th><?php endif; ?><th>Dates</th><th>What you see</th></tr></thead><tbody>
         <?php $shift = $anchors['tp'] ? (int)round((strtotime($anchors['plant']) - strtotime($anchors['sow'])) / 86400) : 0; ?>
         <?php foreach ($stages as $st): ?>
           <tr class="<?= $st['state'] === 'now' ? 'row-now' : '' ?>"><td><b><?= h($st['name']) ?></b><?= $st['state'] === 'now' ? ' <span class="chip on">now</span>' : '' ?></td>
@@ -134,12 +135,13 @@ $noPrice = $s['price'] <= 0;
             <td class="nowrap"><?= date('M j', strtotime($st['start'])) ?> – <?= date('M j', strtotime($st['end'])) ?></td><td class="small"><?= h($st['looks']) ?></td></tr>
         <?php endforeach; ?>
       </tbody></table></div>
-      <p class="muted small">Estimates: panicle initiation ≈ maturity − 52 days after sowing, flowering ≈ maturity − 30 (IRRI). Counted from <?= $anchors['tp'] ? ($anchors['sow_estimated'] ? 'transplanting minus 21 days, because the seedbed sowing date is blank' : 'the seedbed sowing date') : 'the sowing date' ?><?= $anchors['maturity_assumed'] ? ', with an assumed 115-day maturity (add the maturity days on the crop)' : '' ?>.</p>
+      <?php if ($corn): ?><p class="muted small">Estimates, counted from the planting date: silking is taken as maturity − 52 days (DA: grain matures 40 to 45 days after silking, then dries for about a week)<?= $anchors['maturity_assumed'] ? '. Maturity is assumed at ' . $anchors['maturity'] . ' days: add your hybrid\'s maturity on the crop' : '' ?>.</p>
+      <?php else: ?><p class="muted small">Estimates: panicle initiation ≈ maturity − 52 days after sowing, flowering ≈ maturity − 30 (IRRI). Counted from <?= $anchors['tp'] ? ($anchors['sow_estimated'] ? 'transplanting minus 21 days, because the seedbed sowing date is blank' : 'the seedbed sowing date') : 'the sowing date' ?><?= $anchors['maturity_assumed'] ? ', with an assumed 115-day maturity (add the maturity days on the crop)' : '' ?>.</p><?php endif; ?>
     </section>
 
     <section class="card">
       <h2>Tasks</h2>
-      <p class="muted small">From PalayCheck 2022 (Key Check numbers shown as KC) and your abono protocol. Rates are per hectare, multiplied by this crop's <?= num($c['area_ha'], 2) ?> ha. If you change the planting date or method, pending tasks move with it; tasks you marked done stay.</p>
+      <p class="muted small"><?= $corn ? 'From the DA Region 2 corn guide and the BSWM fertilizer guide map. This is not your palay abono protocol, so check the bags with your technician or a soil test.' : 'From PalayCheck 2022 (Key Check numbers shown as KC) and your abono protocol.' ?> Rates are per hectare, multiplied by this crop's <?= num($c['area_ha'], 2) ?> ha. If you change the planting date or method, pending tasks move with it; tasks you marked done stay.</p>
       <?php $groups = ['Overdue and due now' => [], 'Upcoming' => [], 'Done or skipped' => []];
         foreach ($tasks as $t) { $st = task_state($t); $groups[in_array($st, ['overdue', 'now'], true) ? 'Overdue and due now' : ($st === 'upcoming' ? 'Upcoming' : 'Done or skipped')][] = $t; } ?>
       <?php foreach ($groups as $g => $list): if (!$list) continue; ?>
@@ -161,12 +163,12 @@ $noPrice = $s['price'] <= 0;
 <?php elseif ($tab === 'checks'): ?>
   <?php $metCount = count(array_filter($kc, fn($r) => $r['result'] === 'met')); $notMet = count(array_filter($kc, fn($r) => $r['result'] === 'not_met')); ?>
   <div class="tiles">
-    <?= tile('Key Checks met', $metCount . ' of 9', $notMet ? $notMet . ' not met' : 'PalayCheck 2022', $metCount === 9 ? 'pos' : '') ?>
+    <?= tile($corn ? 'Corn checks met' : 'Key Checks met', $metCount . ' of 9', $notMet ? $notMet . ' not met' : ($corn ? 'DA corn guide' : 'PalayCheck 2022'), $metCount === 9 ? 'pos' : '') ?>
   </div>
-  <p class="muted">The 9 Key Checks of the PalayCheck System (2022 revised edition). Record what you measured, not just a tick, so you can compare seasons.</p>
+  <p class="muted"><?= $corn ? 'Nine checks drawn from the DA Region 2 corn guide. This is the app\'s own list, laid out like PalayCheck; it is not an official Key Check system.' : 'The 9 Key Checks of the PalayCheck System (2022 revised edition).' ?> Record what you measured, not just a tick, so you can compare seasons.</p>
   <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="save_checks">
     <div class="kc-list">
-    <?php foreach (KEY_CHECKS as $k => [$title, $target, $how, $measureLabel]): $r = $kc[$k] ?? ['result' => null, 'measured' => '', 'checked_on' => '', 'notes' => '']; ?>
+    <?php foreach ($checks as $k => [$title, $target, $how, $measureLabel]): $r = $kc[$k] ?? ['result' => null, 'measured' => '', 'checked_on' => '', 'notes' => '']; ?>
       <section class="card kc kc-<?= h($r['result'] ?? 'open') ?>">
         <div class="kc-head"><span class="kc-num"><?= $k ?></span><div><h3><?= h($title) ?></h3><p class="small"><b>Target:</b> <?= h($target) ?></p><p class="small muted"><b>How and when:</b> <?= h($how) ?></p>
           <?php foreach ($kcTasks[$k] ?? [] as $t): ?><p class="small muted">Task: <?= h($t['title']) ?> · <?= h(due_text($t)) ?><?= $t['status'] === 'done' ? ' · done' : '' ?></p><?php endforeach; ?></div></div>
@@ -183,7 +185,7 @@ $noPrice = $s['price'] <= 0;
       </section>
     <?php endforeach; ?>
     </div>
-    <div class="sticky-save"><button class="btn primary" type="submit">Save Key Checks</button></div>
+    <div class="sticky-save"><button class="btn primary" type="submit">Save <?= $corn ? 'checklist' : 'Key Checks' ?></button></div>
   </form>
 
 <?php elseif (in_array($tab, ['growth', 'diary', 'photos'], true)): ?>
@@ -207,10 +209,10 @@ $noPrice = $s['price'] <= 0;
     </tbody></table></div>
 
 <?php elseif ($tab === 'workers'): ?>
-  <p class="muted">Workers get a percentage of the <b>gross harvest</b>, before any other deduction. Cash advances (bale) are taken from the share at settlement. The share can be paid in palay, cash or both.
-    <?php if ($noPrice): ?><br><b>Set a palay price</b> on this crop (or record a sale) so shares get a peso value.<?php else: ?> Palay is valued at ₱<?= num($s['price']) ?>/kg (<?= h($s['price_source']) ?>).<?php endif; ?></p>
+  <p class="muted">Workers get a percentage of the <b>gross harvest</b>, before any other deduction. Cash advances (bale) are taken from the share at settlement. The share can be paid in <?= $grain ?>, cash or both.
+    <?php if ($noPrice): ?><br><b>Set a <?= $grain ?> price</b> on this crop (or record a sale) so shares get a peso value.<?php else: ?> <?= ucfirst($grain) ?> is valued at ₱<?= num($s['price']) ?>/kg (<?= h($s['price_source']) ?>).<?php endif; ?></p>
   <div class="card tablewrap"><table>
-    <thead><tr><th>Worker</th><th class="num">Share</th><th class="num">Share (kg)</th><th class="num">Share value</th><th class="num">Bale</th><th class="num">Given in palay</th><th class="num">Given in cash</th><th class="num">Balance</th><th></th></tr></thead>
+    <thead><tr><th>Worker</th><th class="num">Share</th><th class="num">Share (kg)</th><th class="num">Share value</th><th class="num">Bale</th><th class="num">Given in <?= $grain ?></th><th class="num">Given in cash</th><th class="num">Balance</th><th></th></tr></thead>
     <tbody>
     <?php foreach ($s['workers'] as $w): ?>
       <tr><td><b><?= h($w['name']) ?></b><?= $w['role'] ? '<br><small class="muted">' . h($w['role']) . '</small>' : '' ?></td>
@@ -252,7 +254,7 @@ $noPrice = $s['price'] <= 0;
       <form method="post" class="stack"><?= csrf_field() ?><input type="hidden" name="action" value="add_payout">
         <label>Worker<select name="worker_id" id="po_worker" required><option value="">Choose</option><?= opts(array_column($allWorkers, 'name', 'id'), null, true) ?></select></label>
         <label>Date<input type="date" name="payout_date" id="po_date" required value="<?= $today ?>"></label>
-        <label>Palay given (kg)<input name="palay_kg" id="po_kg" inputmode="decimal" placeholder="0"></label>
+        <label><?= ucfirst($grain) ?> given (kg)<input name="palay_kg" id="po_kg" inputmode="decimal" placeholder="0"></label>
         <label>Cash given (₱)<input name="cash_amount" id="po_cash" inputmode="decimal" placeholder="0"></label>
         <label>Notes<input name="notes" id="po_notes"></label>
         <button class="btn primary" type="submit">Save payout</button>
@@ -267,7 +269,7 @@ $noPrice = $s['price'] <= 0;
       <?php if (!$advances): ?><tr><td colspan="5" class="muted">None yet.</td></tr><?php endif; ?>
     </tbody></table></section>
     <section class="card tablewrap"><h2>Share payouts</h2><table>
-      <thead><tr><th>Date</th><th>Worker</th><th class="num">Palay</th><th class="num">Cash</th><th></th></tr></thead><tbody>
+      <thead><tr><th>Date</th><th>Worker</th><th class="num"><?= ucfirst($grain) ?></th><th class="num">Cash</th><th></th></tr></thead><tbody>
       <?php foreach ($payouts as $p): ?><tr><td><?= dmy($p['payout_date']) ?></td><td><?= h($p['name']) ?></td><td class="num"><?= num($p['palay_kg'], 1) ?> kg</td><td class="num"><?= peso($p['cash_amount']) ?></td><td><?= delete_button('payout', (int)$p['id'], $back()) ?></td></tr><?php endforeach; ?>
       <?php if (!$payouts): ?><tr><td colspan="5" class="muted">None yet.</td></tr><?php endif; ?>
     </tbody></table></section>
@@ -283,23 +285,25 @@ $noPrice = $s['price'] <= 0;
         <label>Area harvested (ha)<input name="area_harvested_ha" id="area_harvested_ha" inputmode="decimal" value="<?= h((float)$c['area_ha']) ?>"></label>
         <label>Cavans (gross)<input name="cavans" id="h_cavans" inputmode="decimal" required></label>
         <label>kg per cavan<input name="kg_per_cavan" id="h_kg" inputmode="decimal" value="50"></label>
-        <label>Moisture (%)<input name="moisture_pct" id="moisture_pct" inputmode="decimal" placeholder="e.g. 22"></label>
+        <label>Moisture (%)<input name="moisture_pct" id="moisture_pct" inputmode="decimal" placeholder="<?= $corn ? 'e.g. 14' : 'e.g. 22' ?>"></label>
         <label>Notes<input name="notes" id="h_notes" placeholder="e.g. combine harvester"></label>
-        <p class="full muted small">Enter the full harvest before worker shares. Shares are computed from this.</p>
+        <p class="full muted small">Enter the full harvest before worker shares. Shares are computed from this.<?= $corn ? ' Weigh shelled grain. Corn loses weight as it dries: if you dry before you sell, enter the dried weight and its moisture, so your stock stays right.' : '' ?></p>
         <button class="btn primary full" type="submit">Save harvest</button>
       </form>
     </section>
     <section class="card">
-      <h2>Where the palay went</h2>
+      <h2>Where the <?= $grain ?> went</h2>
       <table class="statement">
         <tr><td>Gross harvest</td><td class="num"><?= num($s['gross_kg'], 0) ?> kg</td></tr>
         <tr><td>Sold</td><td class="num">−<?= num($s['sold_kg'], 0) ?> kg</td></tr>
-        <tr><td>Given to workers as palay</td><td class="num">−<?= num($s['palay_given_kg'], 0) ?> kg</td></tr>
+        <tr><td>Given to workers as <?= $grain ?></td><td class="num">−<?= num($s['palay_given_kg'], 0) ?> kg</td></tr>
         <tr class="total"><td>Still in stock</td><td class="num <?= $s['unsold_kg'] < 0 ? 'neg' : '' ?>"><?= num($s['unsold_kg'], 0) ?> kg</td></tr>
         <tr><td>Stock value at ₱<?= num($s['price']) ?>/kg</td><td class="num"><?= peso($s['unsold_value']) ?></td></tr>
       </table>
-      <?php if ($s['unsold_kg'] < -0.01): ?><p class="flash err">More palay was sold or given out than was harvested. Check the entries.</p><?php endif; ?>
+      <?php if ($s['unsold_kg'] < -0.01): ?><p class="flash err">More <?= $grain ?> was sold or given out than was harvested. Check the entries.</p><?php endif; ?>
       <p class="muted small">Yield: <?= num($s['yield_t_ha'], 2) ?> t/ha · <?= num($s['cav_per_ha'], 1) ?> cavans per ha.</p>
+      <?php if ($corn): $dry = 0.0; $wet = false; foreach ($harvests as $r) { $kg = $r['cavans'] * $r['kg_per_cavan']; $k14 = kg_at_14((float)$kg, $r['moisture_pct'] === null ? null : (float)$r['moisture_pct']); if ($k14 !== null) $wet = true; $dry += $k14 ?? $kg; }
+        if ($wet): ?><p class="muted small">Dried to 14% moisture, this harvest would weigh about <?= num($dry, 0) ?> kg.</p><?php endif; endif; ?>
     </section>
   </div>
   <div class="card tablewrap"><table>
@@ -316,7 +320,7 @@ $noPrice = $s['price'] <= 0;
       <h2>Record a sale</h2>
       <form method="post" class="form-grid"><?= csrf_field() ?><input type="hidden" name="action" value="add_sale">
         <label>Date<input type="date" name="sale_date" id="sale_date" required value="<?= $today ?>"></label>
-        <label>Buyer<input name="buyer" id="buyer" required placeholder="e.g. NFA, trader, rice mill"></label>
+        <label>Buyer<input name="buyer" id="buyer" required placeholder="<?= $corn ? 'e.g. trader, feed mill' : 'e.g. NFA, trader, rice mill' ?>"></label>
         <label>Cavans sold<input name="cavans" id="s_cavans" inputmode="decimal" required></label>
         <label>kg per cavan<input name="kg_per_cavan" id="s_kg" inputmode="decimal" value="50"></label>
         <label>Price per kg (₱)<input name="price_per_kg" id="price_per_kg" inputmode="decimal" required></label>
