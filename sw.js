@@ -1,13 +1,13 @@
 // Service worker: makes the app installable and readable without signal.
 // Bump VERSION (and ?v= in app/views/layout.php and offline.html) whenever a file in /assets changes.
 // Forms (POST) never pass through here. assets/pwa.js checks the signal before sending them.
-const VERSION = '4';
+const VERSION = '5';
 const STATIC = 'palay-static-' + VERSION;
 const PAGES = 'palay-pages'; // private farm records; deleted at logout
 const STATIC_FILES = ['offline.html', 'manifest.webmanifest', 'assets/app.css?v=' + VERSION, 'assets/app.js?v=' + VERSION,
   'assets/pwa.js?v=' + VERSION, 'assets/icons/icon-192.png'];
 // Only these read-only screens are kept on the phone. Never login, settings, receipts or edit forms.
-const KEEP = ['dashboard', 'cycles', 'cycle', 'tasks', 'expenses', 'workers', 'farms', 'report', 'more', 'quick', 'expense_edit'];
+const KEEP = ['dashboard', 'cycles', 'cycle', 'tasks', 'expenses', 'workers', 'farms', 'report', 'more', 'quick', 'expense_edit', 'diary', 'diary_entry', 'guide'];
 const WEAK_SIGNAL_MS = 6000;
 let generation = 0; // goes up at logout, so a page still loading then is not kept
 

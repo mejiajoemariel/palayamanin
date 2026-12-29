@@ -18,4 +18,7 @@ $setup = [
 ];
 $due = due_tasks(7);
 $overdue = count(array_filter($due, fn($t) => task_state($t) === 'overdue'));
-render('dashboard', compact('due', 'overdue', 'active', 'sums', 'owedByBuyers', 'owedToWorkers', 'unsoldKg', 'unsoldValue', 'recent', 'setup'), 'Home');
+$openProblems = has_diary() ? diary_list("d.status = 'open' AND c.status = 'Active'") : [];
+$phiNotes = [];
+if (has_diary()) foreach ($active as $c) foreach (phi_warnings($c) as $n) $phiNotes[] = $c['parcel_name'] . ': ' . $n;
+render('dashboard', compact('openProblems', 'phiNotes', 'due', 'overdue', 'active', 'sums', 'owedByBuyers', 'owedToWorkers', 'unsoldKg', 'unsoldValue', 'recent', 'setup'), 'Home');

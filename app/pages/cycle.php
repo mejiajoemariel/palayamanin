@@ -1,7 +1,8 @@
 <?php
 $id = get_int('id') ?? not_found();
 $c = get_cycle($id) ?? not_found();
-$tabs = ['summary' => 'Summary', 'calendar' => 'Calendar', 'checks' => 'Key Checks', 'expenses' => 'Expenses', 'workers' => 'Workers', 'harvest' => 'Harvest', 'sales' => 'Sales'];
+$tabs = ['summary' => 'Summary', 'calendar' => 'Calendar', 'checks' => 'Key Checks', 'growth' => 'Monitoring', 'diary' => 'Diary', 'photos' => 'Photos', 'expenses' => 'Expenses', 'workers' => 'Workers', 'harvest' => 'Harvest', 'sales' => 'Sales'];
+if (!has_diary()) unset($tabs['growth'], $tabs['diary'], $tabs['photos']);
 $tab = isset($tabs[$_GET['tab'] ?? '']) ? $_GET['tab'] : 'summary';
 $errors = [];
 
@@ -87,6 +88,42 @@ if (is_post()) {
         case 'sync_tasks':
             $n = sync_tasks($id);
             flash("Calendar updated ($n tasks rebuilt from the current dates)."); redirect($back);
+        case 'add_growth':
+            $row = ['obs_date' => post_date('obs_date')]; $raw = []; $any = false;
+            $errors = require_fields(['Date' => $row['obs_date']]);
+            foreach (GROWTH as $k => [$label, , $min, $max]) {
+                $row[$k] = null;
+                $text = post_str($k, 200);
+                if ($text === null) continue;
+                $n = parse_counts($text);
+                if (!$n) { $errors[] = "$label needs a number."; continue; }
+                if (min($n[1]) < $min || max($n[1]) > $max) { $errors[] = "$label must be between $min and $max."; continue; }
+                $row[$k] = $n[0]; $any = true;
+                if (count($n[1]) > 1) $raw[] = $label . ': ' . implode(', ', array_map('short_num', $n[1]));
+            }
+            if (!$any && !$errors) $errors[] = 'Enter at least one measurement.';
+            if (!$errors) {
+                $row += ['cycle_id' => $id, 'counts' => $raw ? mb_substr(implode('; ', $raw), 0, 500) : null, 'notes' => post_str('notes', 500)];
+                q('INSERT INTO growth_logs (' . implode(',', array_keys($row)) . ') VALUES (' . rtrim(str_repeat('?,', count($row)), ',') . ')', array_values($row));
+                flash('Field check saved.'); redirect($back);
+            }
+            break;
+        case 'save_height':
+            $hcm = post_num('height_target');
+            if ($hcm !== null && ($hcm < 40 || $hcm > 250)) { $errors[] = 'Height must be between 40 and 250 cm.'; break; }
+            q('INSERT INTO crop_targets (cycle_id, height_cm) VALUES (?,?) ON DUPLICATE KEY UPDATE height_cm = VALUES(height_cm)', [$id, $hcm]);
+            flash('Height target saved.'); redirect($back);
+        case 'use_for_check':
+            $log = one('SELECT * FROM growth_logs WHERE id = ? AND cycle_id = ?', [post_int('log_id'), $id]);
+            $key = (string)($_POST['key'] ?? '');
+            $kcRow = $log && isset(GROWTH[$key]) && $log[$key] !== null ? growth_key_check($c, $key, (float)$log[$key], $log['obs_date']) : null;
+            if ($kcRow) {
+                // Keeps the notes. A result the numbers can't settle stays as it was.
+                q('INSERT INTO key_check_results (cycle_id, key_check, result, measured, checked_on) VALUES (?,?,?,?,?)
+                   ON DUPLICATE KEY UPDATE result = COALESCE(VALUES(result), result), measured = VALUES(measured), checked_on = VALUES(checked_on)', [$id, $kcRow[0], $kcRow[1], $kcRow[2], $log['obs_date']]);
+                flash("Key Check {$kcRow[0]} updated." . ($kcRow[1] === null ? ' Choose Met or Not met there yourself.' : '')); redirect(url('cycle', ['id' => $id, 'tab' => 'checks']));
+            }
+            break;
         case 'add_payment':
             $saleId = post_int('sale_id');
             $sale = $saleId ? one('SELECT id FROM sales WHERE id = ? AND cycle_id = ?', [$saleId, $id]) : null;
@@ -127,6 +164,15 @@ if ($tab === 'summary') {
     $data['stage'] = current_stage($c);
     $data['kcMet'] = (int)val("SELECT COUNT(*) FROM key_check_results WHERE cycle_id = ? AND result = 'met'", [$id]);
 }
+if ($tab === 'growth') {
+    $data['logs'] = all('SELECT * FROM growth_logs WHERE cycle_id = ? ORDER BY obs_date, id', [$id]);
+    $t = val('SELECT height_cm FROM crop_targets WHERE cycle_id = ?', [$id]);
+    $data['heightTarget'] = $t === null ? null : (float)$t;
+}
+if ($tab === 'diary') $data['entries'] = diary_list('d.cycle_id = ?', [$id]);
+if ($tab === 'photos') $data['photos'] = photos_list('ph.cycle_id = ?', [$id]);
+if (in_array($tab, ['summary', 'diary', 'harvest'], true)) $data['phiNotes'] = has_diary() ? phi_warnings($c) : [];
+if ($tab === 'summary') $data['openProblems'] = has_diary() ? diary_list("d.cycle_id = ? AND d.status = 'open'", [$id]) : [];
 if ($tab === 'harvest') {
     $data['harvests'] = all('SELECT * FROM harvests WHERE cycle_id = ? ORDER BY harvest_date', [$id]);
 }

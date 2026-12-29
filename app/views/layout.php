@@ -6,6 +6,7 @@ $nav = [
     'dashboard' => ['Home', 'M3 11l9-8 9 8M5 10v10h14V10'],
     'cycles' => ['Crops', 'M12 21V9m0 0c0-4 3-6 7-6 0 4-3 6-7 6zm0 4c0-3-2-5-6-5 0 3 2 5 6 5z'],
     'tasks' => ['Tasks', 'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2'],
+    'diary' => ['Diary', 'M6 4h12v16H6zM9 8h6M9 12h6'],
     'expenses' => ['Expenses', 'M4 6h16v12H4zM4 10h16M8 15h3'],
     'workers' => ['Workers', 'M16 19v-1a4 4 0 00-8 0v1M12 11a3 3 0 100-6 3 3 0 000 6z'],
     'report' => ['Profit', 'M4 19h16M7 16V9m5 7V5m5 11v-4'],
@@ -17,6 +18,7 @@ $active = match (true) {
     in_array($cur, ['worker_edit'], true) => 'workers',
     in_array($cur, ['farms', 'farm_edit', 'parcel_edit'], true) => 'farms',
     $cur === 'task' => 'tasks',
+    in_array($cur, ['diary_edit', 'diary_entry', 'photos', 'guide'], true) => 'diary',
     default => $cur,
 };
 $icon = fn(string $d) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' . $d . '"/></svg>';
@@ -27,7 +29,7 @@ $icon = fn(string $d) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title><?= h($title ? $title . ' · ' : '') ?><?= h(config('app_name')) ?></title>
-<link rel="stylesheet" href="assets/app.css?v=4">
+<link rel="stylesheet" href="assets/app.css?v=5">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="assets/icons/icon-192.png">
@@ -58,7 +60,7 @@ $icon = fn(string $d) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'
 </main>
 <?php if ($user): ?>
 <nav class="bottom-nav" aria-label="Main">
-  <?php $i = 0; $phoneActive = isset($phoneNav[$active]) ? $active : (in_array($active, ['expenses', 'workers', 'report', 'farms', 'settings'], true) ? 'more' : $active);
+  <?php $i = 0; $phoneActive = isset($phoneNav[$active]) ? $active : (in_array($active, ['diary', 'expenses', 'workers', 'report', 'farms', 'settings'], true) ? 'more' : $active);
   foreach ($phoneNav as $k => [$label, $d]): ?>
     <?php if ($i++ === 2): ?>
       <a href="<?= url('quick') ?>" class="fab" aria-label="Record something">+</a>
@@ -67,7 +69,7 @@ $icon = fn(string $d) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'
   <?php endforeach; ?>
 </nav>
 <?php endif; ?>
-<script src="assets/app.js?v=4"></script>
-<script src="assets/pwa.js?v=4"></script>
+<script src="assets/app.js?v=5"></script>
+<script src="assets/pwa.js?v=5"></script>
 </body>
 </html>
