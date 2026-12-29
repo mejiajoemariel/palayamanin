@@ -164,9 +164,9 @@ function age_badge(array $c): string {
 
 /** Screens the phone keeps for reading without signal (see sw.js). */
 function offline_pages(): array {
-    $urls = array_map(fn($p) => url($p), ['dashboard', 'expense_edit', 'tasks', 'cycles', 'quick', 'more', 'expenses', 'workers', 'report', 'farms']);
+    $urls = array_map(fn($p) => url($p), ['dashboard', 'expense_edit', 'tasks', 'cycles', 'quick', 'more', 'expenses', 'workers', 'report', 'farms', 'guide', ...(has_diary() ? ['diary'] : [])]);
     foreach (array_slice(cycles_list(true), 0, 6) as $c) {
-        foreach (['summary', 'calendar', 'checks', 'expenses', 'workers', 'harvest', 'sales'] as $tab) $urls[] = url('cycle', ['id' => $c['id'], 'tab' => $tab]);
+        foreach (['summary', 'calendar', 'checks', ...(has_diary() ? ['growth', 'diary'] : []), 'expenses', 'workers', 'harvest', 'sales'] as $tab) $urls[] = url('cycle', ['id' => $c['id'], 'tab' => $tab]);
     }
     return $urls;
 }

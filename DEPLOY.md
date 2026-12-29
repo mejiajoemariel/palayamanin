@@ -22,4 +22,6 @@ Kept on the server only, never in Git:
 6. Turn on **Auto deployment** and copy the webhook URL into GitHub under Settings → Webhooks (push events).
 7. Next, the app creates its tables and asks you to create the owner account.
 
+**Updating to Phase 3:** first make a database backup (hPanel → Databases → phpMyAdmin → Export). Then update the files. The app adds its six new tables on the first visit. Going back to the older version is safe: it ignores the new tables.
+
 After that, every push to `main` updates the site. Your config and receipts stay as they are.

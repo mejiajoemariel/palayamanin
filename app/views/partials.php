@@ -47,10 +47,86 @@ function task_item(array $t, string $back, bool $showCrop = false): string {
     if (!empty($t['notes'])) $out .= '<div class="tdetails"><b>Note:</b> ' . h($t['notes']) . '</div>';
     if ($t['status'] !== 'pending' && $t['done_on']) $out .= '<div class="small muted">' . ($t['status'] === 'done' ? 'Done ' : 'Skipped ') . dmy($t['done_on']) . '</div>';
     $out .= '</div><div class="task-actions">';
+    // Diary follow-ups open the entry, so what was seen gets recorded there.
+    $code = (string)$t['code'];
+    $diaryId = preg_match('/^diary:(\d+)$/', (string)$t['source'], $m) ? (int)$m[1] : null;
+    if ($t['status'] === 'pending' && has_diary()) {
+        if ($diaryId) return $out . '<a class="btn small primary" href="' . h(url('diary_entry', ['id' => $diaryId])) . '#check">Record</a>' . $form('skip', 'Skip', 'btn small ghost') . '</div></li>';
+        if (str_starts_with($code, 'scout_')) $out .= '<a class="btn small ghost" href="' . h(url('diary_edit', ['cycle_id' => $t['cycle_id']])) . '">Record</a>';
+        if (in_array($code, ['count_tp', 'count_ds', 'panicles'], true)) $out .= '<a class="btn small ghost" href="' . h(url('cycle', ['id' => $t['cycle_id'], 'tab' => 'growth'])) . '#g_date">Record</a>';
+    }
     if ($t['status'] === 'pending') $out .= $form('done', 'Done', 'btn small primary') . $form('skip', 'Skip', 'btn small ghost');
     else $out .= $form('undo', 'Undo', 'btn small ghost');
     if ($t['code'] === null) $out .= $form('delete', 'Delete', 'link danger');
     return $out . '</div></li>';
+}
+
+/** Open pest and disease problems and harvest warnings. Empty string when there are none. */
+function health_alerts(array $open, array $phiNotes, bool $showCrop = false): string {
+    if (!$open && !$phiNotes) return '';
+    $out = '<section class="card alerts"><h2>Crop health</h2>';
+    foreach ($phiNotes as $n) $out .= '<p class="flash warn">' . h($n) . '</p>';
+    if ($open) $out .= '<ul class="tasks">' . implode('', array_map(fn($d) => diary_item($d, $showCrop), $open)) . '</ul>';
+    return $out . '</section>';
+}
+
+/** One diary entry in a list. */
+function diary_item(array $d, bool $showCrop = false): string {
+    $age = crop_age($d, $d['entry_date']);
+    $out = '<li class="task"><div class="task-main"><div class="task-top"><span class="tdue">' . dmy($d['entry_date']) . '</span>';
+    if ($age && $age['days'] >= 0) $out .= '<span>' . $age['days'] . ' ' . $age['unit'] . '</span>';
+    $out .= judge_chip($d['judge']);
+    if ($d['problem']) $out .= '<span class="chip' . ($d['status'] === 'open' ? ' warn' : '') . '">' . ($d['status'] === 'open' ? 'Open' : 'Solved') . '</span>';
+    $out .= '</div>';
+    if ($showCrop) $out .= '<div class="small muted">' . h($d['season'] . ' ' . $d['year'] . ' · ' . $d['parcel_name']) . '</div>';
+    $out .= '<div class="ttitle"><a href="' . h(url('diary_entry', ['id' => $d['id']])) . '">' . h(problem_name($d['problem'])) . '</a></div>';
+    $bits = [];
+    if ($d['now_count'] !== null) $bits[] = count_text($d['measure'], $d['now_count']) . ($d['now_date'] !== $d['entry_date'] ? ' on ' . date('M j', strtotime($d['now_date'])) : '');
+    if ($d['treat_count']) $bits[] = $d['treat_count'] . ($d['treat_count'] == 1 ? ' treatment' : ' treatments');
+    if ($d['photo_count']) $bits[] = $d['photo_count'] . ($d['photo_count'] == 1 ? ' photo' : ' photos');
+    if ($d['notes']) $bits[] = mb_strimwidth((string)$d['notes'], 0, 120, '…');
+    if ($bits) $out .= '<div class="tdetails">' . h(implode(' · ', $bits)) . '</div>';
+    return $out . '</div></li>';
+}
+
+/** Gallery grouped by day, newest first. */
+function photo_grid(array $photos, string $back, bool $showCrop = false): string {
+    if (!$photos) return '<div class="card empty"><p>No photos yet.</p></div>';
+    $out = ''; $day = null;
+    foreach ($photos as $ph) {
+        $age = crop_age($ph, $ph['taken_on']);
+        $ageText = $age && $age['days'] >= 0 ? $age['days'] . ' ' . $age['unit'] : '';
+        if ($ph['taken_on'] !== $day) { $out .= ($day ? '</div>' : '') . '<h3>' . dmy($ph['taken_on']) . (!$showCrop && $ageText ? ' · ' . $ageText : '') . '</h3><div class="gallery">'; $day = $ph['taken_on']; }
+        $title = trim(($ph['problem'] ? problem_name($ph['problem']) : '') . ($ph['caption'] ? ($ph['problem'] ? ': ' : '') . $ph['caption'] : ''));
+        $crop = $ph['season'] . ' ' . $ph['year'] . ' · ' . $ph['parcel_name'];
+        $full = implode(' · ', array_filter([$title, $crop, dmy($ph['taken_on']), $ageText]));
+        $out .= '<figure><a href="' . h(url('photo', ['id' => $ph['id']])) . '" data-photo="' . h($full) . '"' . ($ph['diary_id'] ? ' data-entry="' . h(url('diary_entry', ['id' => $ph['diary_id']])) . '"' : '') . '>'
+            . '<img src="' . h(url('photo', ['id' => $ph['id'], 'small' => 1])) . '" loading="lazy" alt="' . h($full) . '"></a>'
+            . '<figcaption>' . h($title ?: 'No caption') . ($showCrop ? '<br><span class="muted">' . h($crop . ($ageText ? ' · ' . $ageText : '')) . '</span>' : '') . '<br>' . delete_button('photo', (int)$ph['id'], $back) . '</figcaption></figure>';
+    }
+    return $out . '</div>';
+}
+
+function photo_input(string $id = 'photos'): string {
+    return '<label class="full">Photos<input type="file" name="photos[]" id="' . $id . '" accept="image/jpeg,image/png,image/webp" multiple data-photos><small>Up to 10 at a time. They are made smaller before sending.</small></label>';
+}
+
+/** Signs, limits and steps of one problem. */
+function problem_card(string $code): string {
+    $p = PROBLEMS[$code]; $out = '';
+    if ($p['signs']) $out .= '<p><b>Signs:</b> ' . h($p['signs']) . '</p>';
+    if (!empty($p['favors'])) $out .= '<p><b>Favored by:</b> ' . h($p['favors']) . '</p>';
+    $lim = [];
+    if ($code === 'weeds') $lim = ['Over 10% of area at 15 to 40 DAT (transplanted)', 'Over 5% of area at 0 to 40 DAS (direct seeded)'];
+    foreach ($p['limits'] ?? [] as $m => $rows) foreach ($rows as $r) {
+        $first = PHASES[$r[0][0]]; $last = PHASES[$r[0][count($r[0]) - 1]];
+        $lim[] = 'Over ' . count_text($m, $r[1]) . ' at ' . strtolower($first === $last ? $first : "$first to $last") . (isset($r[2]) ? '. ' . $r[2] : '');
+    }
+    if ($lim) $out .= '<p><b>Act when</b> (PalayCheck):</p><ul><li>' . implode('</li><li>', array_map('h', $lim)) . '</li></ul>';
+    elseif (!empty($p['no_limit'])) $out .= '<p><b>Act when:</b> ' . h($p['no_limit']) . '</p>';
+    $out .= '<p><b>What to do, in this order:</b></p><ol><li>' . implode('</li><li>', array_map('h', $p['steps'])) . '</li></ol>';
+    if (!empty($p['est'])) $out .= '<p class="small muted">General IRRI guidance (est.), not in the PhilRice field guides. Confirm with your technician.</p>';
+    return $out;
 }
 
 /** "Install" card. Stays hidden until assets/pwa.js knows the device and that the app isn't installed yet. */

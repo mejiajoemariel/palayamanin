@@ -17,6 +17,7 @@
   <?= tile('Unsold palay', num($unsoldKg, 0) . ' kg', 'worth about ' . peso($unsoldValue, 0)) ?>
 </div>
 
+<?= health_alerts($openProblems, $phiNotes, true) ?>
 <section class="card">
   <div class="page-head"><h2>Due this week<?= $overdue ? ' <span class="chip warn">' . $overdue . ' overdue</span>' : '' ?></h2><a href="<?= url('tasks') ?>">All tasks</a></div>
   <?php if (!$due): ?><p class="muted small">Nothing due in the next 7 days.</p>

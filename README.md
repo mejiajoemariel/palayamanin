@@ -1,4 +1,4 @@
-# Palay Farm Diary (Phases 1 and 2)
+# Palay Farm Diary (Phases 1 to 3)
 
 A private web app for one owner to track palay production: farms and parcels, crops per season, expenses (with receipts and split bills), workers' harvest shares and cash advances (bale), harvest, sales, payments and profit per hectare.
 
@@ -71,6 +71,17 @@ Upload the new files over the old ones, but keep your `app/config.php`. Then run
 
 Open each crop and click **Save** once to build its calendar.
 
+## Phase 3: monitoring, diary and photos
+
+- **Monitoring tab** on each crop: record tillers, height, water depth, leaf color (LCC), plant stand, panicles and golden grains. Each reading is compared with its PalayCheck 2022 target for that crop age, and four charts show the field against the target. Targets marked (est.) are typical values, not PhilRice limits. Plant stand and panicle counts can be copied to Key Checks 4 and 5.
+- **Diary**: pests, diseases, nutrient problems, weeds or plain field notes, with weather, GPS spot, natural enemies and photos. Counts are compared with the PalayCheck action limit for the crop's stage. The steps shown are from the PhilRice field guides, with pesticide as the last step.
+- **Follow-ups**: every open problem puts one "Check again" task on the task list: 3 days if over the limit or after an insecticide or molluscicide, otherwise 7 days. These intervals are app defaults, not PhilRice rules, and can be moved.
+- **Treatments**: product or work done, dose, cost and days to wait before harvest (PHI). The cost can be added to Expenses at the same time. The app warns when the wait ends after the expected harvest, or when no wait was recorded.
+- **Photos**: a gallery by day, crop and problem. The phone makes photos smaller before sending. They are stored with the receipts in `storage/uploads` and open only when logged in.
+- **Pest and disease guide**: signs, limits, steps, and pesticide costs per hectare. Content is in `app/lib/health.php`.
+- **Database**: six new tables, created by the app itself on the first visit after the update (`database/migrate-004-phase3.sql`). Existing tables are not changed.
+- **Without signal**: the Monitoring and Diary tabs and the guide can be read. Saving entries and seeing photos needs signal.
+
 ## Install on a phone and use without signal
 
 Open the site on the phone, log in, then go to **More → Put the app on your home screen**. On iPhone this is Safari's **Share → Add to Home Screen**. Log in once inside the installed app while you have signal.
@@ -89,4 +100,4 @@ Open the site on the phone, log in, then go to **More → Put the app on your ho
 
 ## Planned for later phases
 
-Phase 3: monitoring against PhilRice targets, farm diary with photos, pest thresholds and IPM, treatment follow-ups. Phase 4: dashboard and reports. Phase 5: Filipino labels.
+Phase 4: dashboard and reports. Phase 5: Filipino labels.

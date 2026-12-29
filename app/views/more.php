@@ -1,6 +1,9 @@
 <h1>More</h1>
 <div class="quick-grid">
   <a class="quick" href="<?= url('expenses') ?>"><b>Expenses</b><span>All bills and receipts</span></a>
+  <a class="quick" href="<?= url('diary') ?>"><b>Diary</b><span>Pests, diseases, field notes</span></a>
+  <a class="quick" href="<?= url('photos') ?>"><b>Photos</b><span>Gallery by crop and date</span></a>
+  <a class="quick" href="<?= url('guide') ?>"><b>Pest and disease guide</b><span>Signs, limits, what to do</span></a>
   <a class="quick" href="<?= url('workers') ?>"><b>Workers</b><span>Shares, bale and balances</span></a>
   <a class="quick" href="<?= url('report') ?>"><b>Profit report</b><span>Per hectare and per kg</span></a>
   <a class="quick" href="<?= url('farms') ?>"><b>Farms and parcels</b><span>Areas, soil, water source</span></a>

@@ -67,3 +67,151 @@
   form.addEventListener('input', function (e) { if (e.target.classList.contains('alloc-amt')) split(); });
   split();
 })();
+
+// Monitoring, diary and photos.
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var tab = document.querySelector('.tabs a.on');
+  if (tab) tab.parentNode.scrollLeft = tab.offsetLeft - tab.parentNode.offsetLeft - 40;
+
+  // Open the guide entry named in the address.
+  function openGuide() { var d = location.hash.length > 1 && $(location.hash.slice(1)); if (d && d.tagName === 'DETAILS') { d.open = true; d.scrollIntoView(); } }
+  openGuide(); window.addEventListener('hashchange', openGuide);
+
+  // Chart values on hover, tap or keyboard focus.
+  var tip;
+  function showTip(e) {
+    var g = e.target.closest && e.target.closest('.gpt');
+    if (tip) { tip.remove(); tip = null; }
+    if (!g) return;
+    var r = g.querySelector('.dot').getBoundingClientRect();
+    tip = document.createElement('div'); tip.className = 'gtip'; tip.textContent = g.getAttribute('data-tip');
+    document.body.appendChild(tip);
+    var half = tip.offsetWidth / 2 + 6, x = Math.max(half, Math.min(document.documentElement.clientWidth - half, r.left + r.width / 2));
+    tip.style.left = x + window.scrollX + 'px'; tip.style.top = r.top + window.scrollY - 8 + 'px';
+  }
+  ['mouseover', 'focusin', 'click'].forEach(function (n) { document.addEventListener(n, showTip); });
+
+  // Diary form: signs, what to count, and the limit while typing.
+  var data = $('diary-data');
+  if (data) {
+    data = JSON.parse(data.textContent);
+    var form = document.querySelector('.diary-form'), prob = $('problem'), meas = $('measure'), count = $('count_value'), verdict = $('verdict');
+    var syncProblem = function () {
+      var p = data.info[prob.value], had = meas.value;
+      $('count-wrap').hidden = !p; $('signs').textContent = p ? p.signs : '';
+      meas.textContent = '';
+      (p ? p.measures : []).forEach(function (m) { meas.add(new Option(m.label, m.key, false, m.key === had)); });
+      judge();
+    };
+    var judge = function () {
+      var p = data.info[prob.value], c = data.limits[$('cycle_id').value], l = p && c && c[prob.value][meas.value];
+      verdict.hidden = !l; verdict.className = 'full verdict';
+      if (!l) return;
+      if ($('entry_date').value !== form.getAttribute('data-today')) { verdict.textContent = 'The limit for that date is checked when you save.'; return; }
+      if (l.limit === null) { verdict.textContent = l.text; return; }
+      var unit = p.measures.filter(function (m) { return m.key === meas.value; })[0].unit, lim = l.limit + (unit === '%' ? '%' : ' ' + unit) + ' (' + l.text + ')';
+      var n = (count.value.match(/\d+(\.\d+)?/g) || []).map(Number);
+      if (!n.length) { verdict.textContent = 'Act when it is over ' + lim + '. ' + l.also; return; }
+      var avg = Math.round(n.reduce(function (a, b) { return a + b; }, 0) / n.length * 100) / 100, over = avg > l.limit;
+      verdict.className += over ? (l.also ? ' check' : ' over') : ' below';
+      verdict.textContent = (n.length > 1 ? 'Average ' + avg + '. ' : '') + (over ? 'Over the limit of ' + lim + '. ' + (l.also || 'Time to act.') : 'Not over the limit of ' + lim + '. Don\'t spray yet.');
+    };
+    prob.addEventListener('change', syncProblem);
+    ['cycle_id', 'measure', 'entry_date'].forEach(function (i) { $(i).addEventListener('change', judge); });
+    count.addEventListener('input', judge);
+    judge();
+
+    var get = $('gps-get'), text = $('gps-text'), clear = $('gps-clear');
+    if (navigator.geolocation) {
+      get.hidden = false;
+      get.addEventListener('click', function () {
+        text.textContent = 'Finding your spot…';
+        navigator.geolocation.getCurrentPosition(function (p) {
+          $('lat').value = p.coords.latitude.toFixed(6); $('lng').value = p.coords.longitude.toFixed(6);
+          text.textContent = 'Spot saved with this entry, within about ' + Math.round(p.coords.accuracy) + ' m.'; clear.hidden = false;
+        }, function (e) { text.textContent = e.code === 1 ? 'Location is blocked for this app. Allow it in the phone settings.' : 'Could not find your spot. Try again in the open.'; },
+        { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+      });
+    }
+    clear.addEventListener('click', function () { $('lat').value = $('lng').value = ''; text.textContent = ''; clear.hidden = true; });
+  }
+
+  // Treatment form: fill in what is known about the chosen product.
+  var treat = document.querySelector('.treat-form');
+  if (treat) {
+    var type = $('t_type'), chem = ['Insecticide', 'Fungicide', 'Herbicide', 'Molluscicide', 'Rodenticide'];
+    var syncType = function () { treat.querySelector('[data-chem]').hidden = chem.indexOf(type.value) < 0; };
+    type.addEventListener('change', syncType); syncType();
+    var info = function () {
+      var o = Array.prototype.filter.call($('products').options, function (x) { return x.value === $('t_product').value; })[0], box = $('product-info');
+      box.hidden = !o; return o;
+    };
+    var describe = function (o) {
+      var d = o.dataset, area = parseFloat($('t_area').value) || 0, peso = function (v) { return '₱' + Math.round(v * area).toLocaleString('en-PH'); };
+      $('product-info').textContent = 'Dose: ' + d.dose + '. ' + (d.low ? 'Chemical cost for ' + area + ' ha: about ' + peso(d.low) + (d.low === d.high ? '' : ' to ' + peso(d.high)) + '. ' : '') + d.note + ' Follow the label.';
+    };
+    $('t_product').addEventListener('input', function () {
+      var o = info(); if (!o) return;
+      type.value = o.dataset.type; syncType();
+      $('t_dose').value = o.dataset.dose === 'see label' ? '' : o.dataset.dose; $('t_phi').value = o.dataset.phi;
+      describe(o);
+    });
+    $('t_area').addEventListener('input', function () { var o = info(); if (o) describe(o); });
+  }
+
+  // Photos: make them smaller on the phone, so they send faster over weak signal.
+  function shrink(file) {
+    return new Promise(function (ok) {
+      if (!/^image\//.test(file.type) || file.size < 400000) return ok(file);
+      var img = new Image(), u = URL.createObjectURL(file), keep = function () { URL.revokeObjectURL(u); ok(file); };
+      img.onerror = keep;
+      img.onload = function () {
+        var k = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob(function (b) {
+          if (!b || b.size >= file.size) return keep();
+          URL.revokeObjectURL(u); ok(new File([b], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }));
+        }, 'image/jpeg', 0.85);
+      };
+      img.src = u;
+    });
+  }
+  document.querySelectorAll('input[data-photos]').forEach(function (inp) {
+    var note = inp.parentNode.querySelector('small');
+    inp.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(inp.files), btn = inp.form.querySelector('button[type="submit"]');
+      if (!files.length) return;
+      if (files.length > 10) { inp.value = ''; note.textContent = 'You chose ' + files.length + '. Choose up to 10 at a time.'; return; }
+      btn.disabled = true; note.textContent = 'Preparing ' + files.length + (files.length === 1 ? ' photo…' : ' photos…');
+      var out = [];
+      files.reduce(function (p, f) { return p.then(function () { return shrink(f); }).then(function (x) { out.push(x); }); }, Promise.resolve()).then(function () {
+        var dt = new DataTransfer(); out.forEach(function (f) { dt.items.add(f); }); inp.files = dt.files;
+      }).catch(function () {}).then(function () { btn.disabled = false; note.textContent = files.length + (files.length === 1 ? ' photo' : ' photos') + ' ready to save.'; });
+    });
+  });
+
+  // Full-screen viewer: tap the photo for full size. Stays inside the installed app.
+  var links = Array.prototype.slice.call(document.querySelectorAll('a[data-photo]'));
+  if (links.length && window.HTMLDialogElement) {
+    var dlg = document.createElement('dialog'), at = 0;
+    dlg.className = 'viewer'; dlg.setAttribute('aria-label', 'Photo');
+    dlg.innerHTML = '<div class="stage"><img alt=""></div><p></p><div class="bar2"><button type="button" class="btn small ghost" data-go="-1">Previous</button><button type="button" class="btn small ghost" data-go="1">Next</button><button type="button" class="btn small primary" data-close>Close</button></div>';
+    document.body.appendChild(dlg);
+    var stage = dlg.querySelector('.stage'), pic = dlg.querySelector('img'), cap = dlg.querySelector('p');
+    var show = function (i) {
+      at = (i + links.length) % links.length; var a = links[at];
+      stage.classList.remove('zoom'); pic.src = a.href; pic.alt = cap.textContent = a.getAttribute('data-photo');
+      if (a.hasAttribute('data-entry')) { var l = document.createElement('a'); l.href = a.getAttribute('data-entry'); l.textContent = 'Open entry'; cap.append(' · ', l); }
+      dlg.querySelectorAll('[data-go]').forEach(function (b) { b.hidden = links.length < 2; });
+    };
+    links.forEach(function (a, i) { a.addEventListener('click', function (e) { e.preventDefault(); show(i); dlg.showModal(); }); });
+    dlg.addEventListener('click', function (e) {
+      if (e.target === pic) { stage.classList.toggle('zoom'); return; }
+      if (e.target.hasAttribute('data-go')) show(at + Number(e.target.getAttribute('data-go')));
+      if (e.target.hasAttribute('data-close')) dlg.close();
+    });
+    dlg.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') show(at + 1); if (e.key === 'ArrowLeft') show(at - 1); });
+  }
+})();

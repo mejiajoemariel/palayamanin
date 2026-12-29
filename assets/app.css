@@ -265,3 +265,57 @@ details summary { cursor: pointer; margin: 14px 0 6px; }
 .outbox li { margin-bottom: 6px; }
 .outbox summary { margin: 0; }
 .form-note { grid-column: 1 / -1; margin: 12px 0 0; }
+
+/* Phase 3: monitoring, diary, photos */
+.chip.bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+.chips { line-height: 2.1; }
+.chips a.chip { text-decoration: none; color: var(--ink); }
+.track { list-style: none; margin: 0; padding: 0; }
+.track li { display: grid; grid-template-columns: 84px 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); align-items: start; }
+.track li:last-child { border-bottom: 0; }
+.track .chip { justify-self: start; }
+.gchart { display: block; width: 100%; height: auto; overflow: visible; }
+.gl { stroke: var(--line); stroke-width: 1; }
+.g0 { stroke: #a9b5a7; }
+.gt { font-size: 11px; fill: var(--muted); font-family: var(--font); }
+.gband { fill: #cfe5cf; }
+.gband.est { fill: #eceee9; }
+.gtarget { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.gnow { stroke: var(--muted); stroke-width: 1; }
+.gline { fill: none; stroke: var(--green); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.gpt .hit { fill: transparent; }
+.gpt .dot { fill: var(--green); stroke: var(--card); stroke-width: 2; }
+.gpt:focus { outline: none; }
+.gpt:hover .dot, .gpt:focus .dot { stroke: var(--ink); }
+.gtip { position: absolute; z-index: 25; background: var(--ink); color: #fff; font-size: .78rem; padding: 4px 8px; border-radius: 6px; pointer-events: none; transform: translate(-50%, -100%); white-space: nowrap; }
+.legend .lk-line { height: 3px; width: 16px; background: var(--green); }
+.legend .lk-target { height: 0; width: 16px; border-top: 2px dashed var(--ink); border-radius: 0; }
+.legend .lk-band { background: #cfe5cf; }
+.legend .lk-est { background: #eceee9; border: 1px solid var(--line); }
+.gcharts .legend { margin: 8px 0; }
+.gcharts .inline-filter { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.gcharts .inline-filter input { width: 84px; }
+.resched { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+.verdict { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--bg); }
+.verdict.over { background: var(--bad-soft); color: var(--bad); }
+.verdict.check { background: var(--warn-soft); color: var(--warn); }
+.verdict.below { background: var(--green-soft); color: var(--green-dark); }
+.gps { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.guide ol, .guide ul { margin: 0 0 10px; padding-left: 20px; }
+.guide details { border-bottom: 1px solid var(--line); scroll-margin-top: 70px; }
+.guide details:last-child { border-bottom: 0; }
+.guide summary { margin: 0; padding: 11px 0; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.gallery figure { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.gallery img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--bg); }
+.gallery figcaption { padding: 8px 10px; font-size: .82rem; }
+.viewer { border: 0; padding: 0; margin: 0; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; background: #101510; color: #fff; }
+.viewer[open] { display: flex; flex-direction: column; }
+.viewer .stage { flex: 1; min-height: 0; overflow: auto; display: flex; }
+.viewer img { margin: auto; max-width: 100%; max-height: 100%; }
+.viewer .stage.zoom img { max-width: none; max-height: none; }
+.viewer p { margin: 0; padding: 10px 16px; font-size: .88rem; }
+.viewer p a { color: #fff; }
+.viewer .bar2 { display: flex; gap: 8px; justify-content: center; padding: 0 12px calc(12px + env(safe-area-inset-bottom)); }
+@media (max-width: 760px) { .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 761px) and (max-width: 1000px) { .topbar { gap: 8px; } .brand, .top-actions .btn { white-space: nowrap; } .brand { font-size: 1rem; } .desk-nav { gap: 0; } .desk-nav a { padding: 8px 6px; font-size: .85rem; } }

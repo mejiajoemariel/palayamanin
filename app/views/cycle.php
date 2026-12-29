@@ -24,6 +24,7 @@ $noPrice = $s['price'] <= 0;
 <?= errors_box($errors) ?>
 
 <?php if ($tab === 'summary'): ?>
+  <?= health_alerts($openProblems, $phiNotes) ?>
   <?php if ($c['status'] === 'Active' && ($stage || $due)): ?>
   <section class="card now-card">
     <div class="page-head"><div>
@@ -185,6 +186,9 @@ $noPrice = $s['price'] <= 0;
     <div class="sticky-save"><button class="btn primary" type="submit">Save Key Checks</button></div>
   </form>
 
+<?php elseif (in_array($tab, ['growth', 'diary', 'photos'], true)): ?>
+  <?php require APP_DIR . '/views/cycle_' . $tab . '.php'; ?>
+
 <?php elseif ($tab === 'expenses'): ?>
   <div class="page-head"><p class="muted">Total <?= peso($s['expenses']) ?> · <?= peso($s['expense_per_ha'], 0) ?> per ha</p>
     <a class="btn primary" href="<?= url('expense_edit', ['cycle_id' => $id]) ?>">Add expense</a></div>
@@ -270,6 +274,7 @@ $noPrice = $s['price'] <= 0;
   </div>
 
 <?php elseif ($tab === 'harvest'): ?>
+  <?php foreach ($phiNotes as $n): ?><p class="flash warn"><?= h($n) ?></p><?php endforeach; ?>
   <div class="grid2">
     <section class="card">
       <h2>Record harvest</h2>

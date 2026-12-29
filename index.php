@@ -16,6 +16,7 @@ $routes = [
     'expenses' => 'expenses', 'expense_edit' => 'expense_edit', 'receipt' => 'receipt',
     'workers' => 'workers', 'worker_edit' => 'worker_edit', 'slip' => 'slip',
     'report' => 'report', 'tasks' => 'tasks', 'task' => 'task', 'more' => 'more', 'delete' => 'delete', 'quick' => 'quick', 'ping' => 'ping',
+    'diary' => 'diary', 'diary_edit' => 'diary_edit', 'diary_entry' => 'diary_entry', 'photos' => 'photos', 'photo' => 'photo', 'guide' => 'guide',
 ];
 $public = ['login', 'setup', 'ping'];
 
@@ -25,7 +26,7 @@ if (!isset($routes[$page])) $page = 'dashboard';
 try {
     // First run: create the tables if the database is still empty (same as importing database/schema.sql).
     if (!val("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'users'")) {
-        foreach (array_filter(array_map('trim', explode(';', preg_replace('/--\s.*$/m', '', (string)file_get_contents(dirname(APP_DIR) . '/database/schema.sql'))))) as $sql) db()->exec($sql);
+        run_sql_file('schema.sql');
     }
     $hasOwner = (int)val('SELECT COUNT(*) FROM users') > 0;
 } catch (PDOException $e) {
@@ -37,4 +38,8 @@ if (!$hasOwner && $page !== 'setup') redirect(url('setup'));
 if (!in_array($page, $public, true) && !current_user()) redirect(url('login'));
 
 check_csrf();
+if (!has_diary() && in_array($page, ['diary', 'diary_edit', 'diary_entry', 'photos', 'photo'], true)) {
+    render('message', ['heading' => 'Diary not ready', 'text' => 'The new diary tables could not be created. Your other records are safe. Import database/migrate-004-phase3.sql in phpMyAdmin, then reload.'], 'Diary not ready');
+    exit;
+}
 require APP_DIR . '/pages/' . $routes[$page] . '.php';

@@ -26,4 +26,8 @@ header('Referrer-Policy: same-origin');
 require APP_DIR . '/lib/helpers.php';
 require APP_DIR . '/lib/finance.php';
 require APP_DIR . '/lib/calendar.php';
+require APP_DIR . '/lib/upgrade.php';
+require APP_DIR . '/lib/health.php';
+require APP_DIR . '/lib/growth.php';
+require APP_DIR . '/lib/photos.php';
 require APP_DIR . '/views/partials.php';

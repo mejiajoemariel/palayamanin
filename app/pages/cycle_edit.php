@@ -41,5 +41,6 @@ if (is_post()) {
         redirect(url('cycle', ['id' => $id]));
     }
 }
-$canDelete = $id && !(int)val('SELECT (SELECT COUNT(*) FROM expense_allocations WHERE cycle_id=?) + (SELECT COUNT(*) FROM harvests WHERE cycle_id=?) + (SELECT COUNT(*) FROM sales WHERE cycle_id=?) + (SELECT COUNT(*) FROM cash_advances WHERE cycle_id=?)', [$id, $id, $id, $id]);
+$canDelete = $id && !(int)val('SELECT (SELECT COUNT(*) FROM expense_allocations WHERE cycle_id=?) + (SELECT COUNT(*) FROM harvests WHERE cycle_id=?) + (SELECT COUNT(*) FROM sales WHERE cycle_id=?) + (SELECT COUNT(*) FROM cash_advances WHERE cycle_id=?)', [$id, $id, $id, $id])
+    && !(has_diary() && (int)val('SELECT (SELECT COUNT(*) FROM growth_logs WHERE cycle_id=?) + (SELECT COUNT(*) FROM diary_entries WHERE cycle_id=?) + (SELECT COUNT(*) FROM photos WHERE cycle_id=?)', [$id, $id, $id]));
 render('form_cycle', compact('c', 'parcels', 'errors', 'id', 'canDelete'), $id ? 'Edit crop' : 'Start a crop');

@@ -10,6 +10,8 @@
   <h2 class="quick-crop"><?= h(cycle_label($c)) ?></h2>
   <div class="quick-grid">
     <a class="quick" href="<?= url('expense_edit', ['cycle_id' => $c['id']]) ?>"><b>Expense</b><span>for this crop</span></a>
+    <a class="quick" href="<?= url('diary_edit', ['cycle_id' => $c['id']]) ?>"><b>Diary entry</b><span>pest, disease, field notes, photos</span></a>
+    <a class="quick" href="<?= url('cycle', ['id' => $c['id'], 'tab' => 'growth']) ?>#g_date"><b>Field check</b><span>tillers, height, water, leaf color</span></a>
     <a class="quick" href="<?= url('cycle', ['id' => $c['id'], 'tab' => 'workers']) ?>#adv_worker"><b>Cash advance (bale)</b><span>or worker share payout</span></a>
     <a class="quick" href="<?= url('cycle', ['id' => $c['id'], 'tab' => 'harvest']) ?>"><b>Harvest</b><span>cavans, kg, moisture</span></a>
     <a class="quick" href="<?= url('cycle', ['id' => $c['id'], 'tab' => 'sales']) ?>"><b>Sale or payment</b><span>buyer, price per kg</span></a>
