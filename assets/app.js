@@ -256,8 +256,16 @@
   // The page opens at once with the last forecast; a newer one is filled in when it arrives.
   var wx = $('wx-card');
   if (wx && wx.hasAttribute('data-weather') && !document.querySelector('main[data-saved-copy]')) {
-    fetch(wx.getAttribute('data-weather'), { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { if (!r.ok || r.redirected) throw 0; return r.json(); }).then(function (r) {
-      wx.innerHTML = r.card; $('wx-alerts').innerHTML = r.alerts; if (r.alerts) $('no-alerts').hidden = true;
+    var here = wx.getAttribute('data-weather'), json = function (r) { if (!r.ok || r.redirected) throw 0; return r.json(); };
+    var fill = function (r) { wx.innerHTML = r.card; $('wx-alerts').innerHTML = r.alerts; if (r.alerts) $('no-alerts').hidden = true; };
+    fetch(here, { credentials: 'same-origin', cache: 'no-store' }).then(json).then(function (r) {
+      fill(r);
+      // The server could not get these forecasts, so this device asks for them itself.
+      return r.ask.reduce(function (p, a) {
+        return p.then(function () { return fetch(a.url, { credentials: 'omit', referrerPolicy: 'no-referrer' }); }).then(json).then(function (j) {
+          return fetch(here, { method: 'POST', credentials: 'same-origin', body: new URLSearchParams({ _csrf: r.csrf, place: a.place, body: JSON.stringify(j) }) });
+        }).then(json).then(fill).catch(function () {});
+      }, Promise.resolve());
     }).catch(function () { var p = wx.querySelector('p'); if (p && !wx.querySelector('table')) p.textContent = 'The forecast could not be loaded. Try again in a few minutes.'; });
   }
 
@@ -277,7 +285,7 @@
       say.textContent = 'Searching…'; found.textContent = '';
       fetch('?p=place&q=' + encodeURIComponent(name), { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (list) {
         say.textContent = list.length ? 'Choose your town:' : 'No town found. Type only the town name, or use the button above at the farm.';
-        list.slice(0, 10).forEach(function (x) {
+        list.slice(0, 15).forEach(function (x) {
           var b = document.createElement('button'); b.type = 'button'; b.className = 'btn small ghost'; b.textContent = x.label;
           b.addEventListener('click', function () { set(x.lat, x.lng, x.label + ' chosen. Tap Save farm to keep it.'); });
           found.appendChild(b);

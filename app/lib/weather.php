@@ -16,19 +16,22 @@ const SIGNALS = [5 => 185, 4 => 118, 3 => 89, 2 => 62, 1 => 39];
 const RAIN_WATCH = 50; const RAIN_ACT = 100;
 const TC_WATCH_KM = 1500; const TC_ACT_KM = 600; // app defaults: roughly 2 to 3 days, and 1 day away
 
-/** One HTTPS GET that gives JSON, or null. Never holds a page for more than a few seconds. */
+/** One HTTPS GET that gives JSON, or null when it failed. HTTP 204 is a good answer with nothing in it, so it gives [].
+ * Never holds a page for more than a few seconds. */
 function get_json(string $url): ?array {
     $body = null;
     if (function_exists('curl_init')) {
         $c = curl_init($url);
         curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 8, CURLOPT_ENCODING => '', CURLOPT_USERAGENT => 'farm-diary']);
         $r = curl_exec($c);
-        if ($r !== false && curl_getinfo($c, CURLINFO_RESPONSE_CODE) === 200) $body = $r;
-        else error_log('Weather: ' . parse_url($url, PHP_URL_HOST) . ' ' . (curl_error($c) ?: 'HTTP ' . curl_getinfo($c, CURLINFO_RESPONSE_CODE)));
+        $code = curl_getinfo($c, CURLINFO_RESPONSE_CODE);
+        if ($r !== false && $code === 200) $body = $r;
+        elseif ($r !== false && $code === 204) $body = '[]';
+        else error_log('Weather: ' . parse_url($url, PHP_URL_HOST) . ' ' . (curl_error($c) ?: "HTTP $code"));
         curl_close($c);
     } else {
         $r = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 8, 'user_agent' => 'farm-diary']]));
-        if ($r !== false) $body = $r;
+        if ($r !== false) $body = $r === '' ? '[]' : $r;
     }
     $j = $body !== null && strlen($body) < 3000000 ? json_decode($body, true) : null;
     return is_array($j) ? $j : null;
@@ -38,6 +41,8 @@ function get_json(string $url): ?array {
 function wx_saved(string $place): array {
     $r = one('SELECT body, TIMESTAMPDIFF(MINUTE, fetched_at, NOW()) AS age, TIMESTAMPDIFF(MINUTE, tried_at, NOW()) AS tried FROM weather_cache WHERE place = ?', [$place]);
     $ok = $r && $r['body'] !== null && (int)$r['age'] < WX_TOO_OLD;
+    $own = $_SESSION['wx'][$place] ?? null; // forecast this person's own phone fetched, see app/pages/weather.php
+    if ($own && ($min = intdiv(time() - $own['at'], 60)) < ($ok ? (int)$r['age'] : WX_TOO_OLD)) return ['data' => $own['data'], 'age' => $min, 'stale' => $min >= WX_MINUTES];
     return ['data' => $ok ? json_decode($r['body'], true) : null, 'age' => $r ? (int)$r['age'] : null, 'stale' => !$r || ((int)$r['tried'] >= WX_RETRY && ($r['body'] === null || (int)$r['age'] >= WX_MINUTES))];
 }
 /** Asks again when the saved result is old. tried_at is set first, so many visitors at once cause one request. */
@@ -45,7 +50,7 @@ function wx_refresh(string $place, string $url, callable $shape): void {
     if (!wx_saved($place)['stale']) return;
     $n = q('INSERT INTO weather_cache (place, tried_at) VALUES (?, NOW()) ON DUPLICATE KEY UPDATE tried_at = IF(tried_at > NOW() - INTERVAL 1 MINUTE, tried_at, NOW())', [$place])->rowCount();
     if (!$n) return;
-    $raw = get_json($url); $data = $raw ? $shape($raw) : null;
+    $raw = get_json($url); $data = $raw !== null ? $shape($raw) : null;
     if ($data !== null) q('UPDATE weather_cache SET body = ?, fetched_at = NOW() WHERE place = ?', [json_encode($data), $place]);
     q('DELETE FROM weather_cache WHERE tried_at < NOW() - INTERVAL 7 DAY');
 }
@@ -54,12 +59,17 @@ function wx_place(float $lat, float $lng): string { return sprintf('wx:%.1f,%.1f
 function wx_shape(array $j): ?array {
     $d = $j['daily'] ?? null;
     if (!isset($d['time'], $d['precipitation_sum'], $d['temperature_2m_max'], $d['wind_speed_10m_max'])) return null;
+    $n = fn($v) => is_numeric($v) ? (float)$v : null;
     $days = [];
-    foreach ($d['time'] as $i => $t) $days[] = ['date' => (string)$t, 'code' => $d['weather_code'][$i] ?? null, 'max' => $d['temperature_2m_max'][$i] ?? null, 'min' => $d['temperature_2m_min'][$i] ?? null,
-        'rain' => $d['precipitation_sum'][$i] ?? null, 'chance' => $d['precipitation_probability_max'][$i] ?? null, 'wind' => $d['wind_speed_10m_max'][$i] ?? null, 'gust' => $d['wind_gusts_10m_max'][$i] ?? null];
-    return ['now' => ['temp' => $j['current']['temperature_2m'] ?? null, 'code' => $j['current']['weather_code'] ?? null], 'days' => $days];
+    foreach (array_slice((array)$d['time'], 0, 20) as $i => $t) {
+        if (!is_string($t) || !preg_match('/^\d{4}-\d\d-\d\d$/', $t)) return null;
+        $days[] = ['date' => $t, 'code' => $n($d['weather_code'][$i] ?? null), 'max' => $n($d['temperature_2m_max'][$i] ?? null), 'min' => $n($d['temperature_2m_min'][$i] ?? null),
+            'rain' => $n($d['precipitation_sum'][$i] ?? null), 'wind' => $n($d['wind_speed_10m_max'][$i] ?? null)];
+    }
+    return ['now' => ['temp' => $n($j['current']['temperature_2m'] ?? null), 'code' => $n($j['current']['weather_code'] ?? null)], 'days' => $days];
 }
 function tc_shape(array $j): ?array {
+    if ($j === []) return []; // GDACS answers "no content" when there are no cyclones
     if (!isset($j['features']) || !is_array($j['features'])) return null;
     $out = [];
     foreach ($j['features'] as $f) {
@@ -86,11 +96,14 @@ function wx_places(array $parcels): array {
     }
     return array_slice($out, 0, 3, true);
 }
-function wx_refresh_all(array $places): void {
-    foreach ($places as $key => $p) wx_refresh($key, 'https://api.open-meteo.com/v1/forecast?' . http_build_query([
+function wx_url(array $p): string {
+    return 'https://api.open-meteo.com/v1/forecast?' . http_build_query([
         'latitude' => $p['lat'], 'longitude' => $p['lng'], 'timezone' => 'Asia/Manila', 'past_days' => 7, 'forecast_days' => 7,
         'current' => 'temperature_2m,weather_code',
-        'daily' => 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max']), 'wx_shape');
+        'daily' => 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max']);
+}
+function wx_refresh_all(array $places): void {
+    foreach ($places as $key => $p) wx_refresh($key, wx_url($p), 'wx_shape');
     if ($places) wx_refresh('tc', 'https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?' . http_build_query(['eventlist' => 'TC', 'fromdate' => date('Y-m-d', strtotime('-20 days')), 'todate' => date('Y-m-d', strtotime('+1 day'))]), 'tc_shape');
 }
 function wx_stale(array $places): bool {
@@ -103,13 +116,13 @@ function km_between(float $a, float $b, float $c, float $d): float {
     return 12742 * asin(min(1, sqrt($x)));
 }
 function wx_text(mixed $code): string {
-    return match (true) { $code === null => '', $code <= 1 => 'Sunny', $code === 2 => 'Partly cloudy', $code <= 3 => 'Cloudy', $code <= 48 => 'Fog', $code <= 57 => 'Drizzle', $code === 61, $code === 80 => 'Light rain', $code === 63, $code === 81 => 'Rain', $code <= 82 => 'Heavy rain', default => 'Thunderstorm' };
+    return match (true) { $code === null => '', $code <= 1 => 'Sunny', $code == 2 => 'Partly cloudy', $code <= 3 => 'Cloudy', $code <= 48 => 'Fog', $code <= 57 => 'Drizzle', $code == 61, $code == 80 => 'Light rain', $code == 63, $code == 81 => 'Rain', $code <= 82 => 'Heavy rain', default => 'Thunderstorm' };
 }
 function wx_icon(mixed $code): string {
     $sun = '<circle class="i-sun" cx="12" cy="12" r="5"/><path class="i-ray" d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>';
     $cloud = '<path class="i-cloud" d="M7 18a4 4 0 010-8 5.5 5.5 0 0110.5 1A3.5 3.5 0 0117 18z"/>';
     $up = '<path class="i-cloud" d="M7 15a4 4 0 010-8 5.5 5.5 0 0110.5 1A3.5 3.5 0 0117 15z"/>';
-    $g = match (true) { $code === null => '', $code <= 1 => $sun, $code === 2 => '<circle class="i-sun" cx="16" cy="8" r="4.5"/>' . $cloud, $code <= 48 => $cloud, $code <= 82 => $up . '<path class="i-rain" d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>', default => $up . '<path class="i-bolt" d="M13 15l-3 4h3l-2 4"/>' };
+    $g = match (true) { $code === null => '', $code <= 1 => $sun, $code == 2 => '<circle class="i-sun" cx="16" cy="8" r="4.5"/>' . $cloud, $code <= 48 => $cloud, $code <= 82 => $up . '<path class="i-rain" d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>', default => $up . '<path class="i-bolt" d="M13 15l-3 4h3l-2 4"/>' };
     return '<svg class="wxi" viewBox="0 0 24 24" aria-hidden="true">' . $g . '</svg>';
 }
 function wx_day(string $d): string { return $d === date('Y-m-d') ? 'today' : ($d === plus_days(date('Y-m-d'), 1) ? 'tomorrow' : 'on ' . date('D, M j', strtotime($d))); }
