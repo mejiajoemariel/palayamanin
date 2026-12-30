@@ -31,5 +31,6 @@ require APP_DIR . '/lib/upgrade.php';
 require APP_DIR . '/lib/health.php';
 require APP_DIR . '/lib/growth.php';
 require APP_DIR . '/lib/corn.php';
+require APP_DIR . '/lib/suggest.php';
 require APP_DIR . '/lib/photos.php';
 require APP_DIR . '/views/partials.php';

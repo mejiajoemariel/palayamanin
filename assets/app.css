@@ -121,6 +121,14 @@ label.check input { width: auto; }
 input, select, textarea { font: inherit; font-size: 1rem; color: var(--ink); background: #fff; border: 1px solid #c9d2c7; border-radius: 8px; padding: 9px 11px; width: 100%; min-height: 42px; }
 textarea { min-height: 80px; resize: vertical; }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--green); outline-offset: 1px; border-color: var(--green); }
+/* Box with suggestions that also takes any other text */
+.combo { scroll-margin-top: 76px; position: relative; display: flex; flex-direction: column; gap: 4px; }
+.combo input { font-weight: 600; padding-right: 34px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235f6b5f' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center / 18px; }
+.combo-list { position: absolute; z-index: 15; top: calc(100% + 4px); left: 0; right: 0; max-height: 264px; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 4px; list-style: none; background: #fff; border: 1px solid #c9d2c7; border-radius: 8px; box-shadow: 0 8px 24px rgba(28, 38, 28, .16); }
+.combo-list li { padding: 9px 10px; min-height: 42px; border-radius: 6px; font-size: .95rem; cursor: pointer; overflow-wrap: anywhere; }
+.combo-list li small { display: block; color: var(--muted); font-size: .78rem; }
+.combo-list li:hover, .combo-list li[aria-selected="true"] { background: var(--green-soft); }
+.combo-list .new { color: var(--green-dark); font-weight: 600; }
 fieldset { border: 0; padding: 0; margin: 14px 0 6px; display: flex; flex-wrap: wrap; gap: 6px 16px; }
 legend { font-size: .82rem; font-weight: 600; color: var(--muted); margin-bottom: 6px; padding: 0; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: inherit; font-weight: 600; padding: 10px 16px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; text-decoration: none; min-height: 42px; }
