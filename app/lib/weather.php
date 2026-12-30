@@ -39,11 +39,11 @@ function get_json(string $url): ?array {
 
 /** Saved result for a place: ['data' => ?array, 'age' => minutes, 'stale' => should be asked again]. */
 function wx_saved(string $place): array {
-    $r = one('SELECT body, TIMESTAMPDIFF(MINUTE, fetched_at, NOW()) AS age, TIMESTAMPDIFF(MINUTE, tried_at, NOW()) AS tried FROM weather_cache WHERE place = ?', [$place]);
+    $r = one('SELECT body, TIMESTAMPDIFF(MINUTE, fetched_at, NOW()) AS age, TIMESTAMPDIFF(MINUTE, tried_at, NOW()) AS tried, UNIX_TIMESTAMP(fetched_at) AS at FROM weather_cache WHERE place = ?', [$place]);
     $ok = $r && $r['body'] !== null && (int)$r['age'] < WX_TOO_OLD;
     $own = $_SESSION['wx'][$place] ?? null; // forecast this person's own phone fetched, see app/pages/weather.php
-    if ($own && ($min = intdiv(time() - $own['at'], 60)) < ($ok ? (int)$r['age'] : WX_TOO_OLD)) return ['data' => $own['data'], 'age' => $min, 'stale' => $min >= WX_MINUTES];
-    return ['data' => $ok ? json_decode($r['body'], true) : null, 'age' => $r ? (int)$r['age'] : null, 'stale' => !$r || ((int)$r['tried'] >= WX_RETRY && ($r['body'] === null || (int)$r['age'] >= WX_MINUTES))];
+    if ($own && ($min = intdiv(time() - $own['at'], 60)) < ($ok ? (int)$r['age'] : WX_TOO_OLD)) return ['data' => $own['data'], 'age' => $min, 'at' => $own['at'], 'stale' => $min >= WX_MINUTES];
+    return ['data' => $ok ? json_decode($r['body'], true) : null, 'age' => $r ? (int)$r['age'] : null, 'at' => $r ? (int)$r['at'] : null, 'stale' => !$r || ((int)$r['tried'] >= WX_RETRY && ($r['body'] === null || (int)$r['age'] >= WX_MINUTES))];
 }
 /** Asks again when the saved result is old. tried_at is set first, so many visitors at once cause one request. */
 function wx_refresh(string $place, string $url, callable $shape): void {
@@ -178,7 +178,7 @@ function wx_card(array $places, bool $loading): string {
         $first = false;
         $past = array_sum(array_map(fn($d) => $d['date'] < $today && $d['date'] >= date('Y-m-d', strtotime('-7 days')) ? (float)$d['rain'] : 0, $w['days']));
         $code = $w['now']['code'] ?? $t['code'] ?? null; $temp = $w['now']['temp'] ?? $t['max'] ?? null;
-        $o .= '<div class="wx-now">' . wx_icon($code) . '<div><b>' . ($temp !== null ? round((float)$temp) . '°C' : '') . '</b><span>' . h(wx_text($code)) . '</span></div><span class="muted small">' . h($p['farm']) . '<br>' . ($r['age'] < 2 ? 'Updated just now' : ($r['age'] < 60 ? "Updated {$r['age']} min ago" : 'Updated ' . intdiv($r['age'], 60) . ' h ago')) . '</span></div>';
+        $o .= '<div class="wx-now">' . wx_icon($code) . '<div><b>' . ($temp !== null ? round((float)$temp) . '°C' : '') . '</b><span>' . h(wx_text($code)) . '</span></div><span class="muted small">' . h($p['farm']) . '<br>' . 'Updated ' . date('M j, g:i A', $r['at']) . '</span></div>';
         $o .= '<table class="wx-days"><thead><tr><th>Day</th><th><span class="sr">Sky</span></th><th class="num">High / low</th><th class="num">Rain</th><th class="num">Wind</th></tr></thead><tbody>';
         foreach ($days as $d) $o .= '<tr><td>' . ($d['date'] === $today ? 'Today' : date('D j', strtotime($d['date']))) . '</td><td title="' . h(wx_text($d['code'])) . '">' . wx_icon($d['code']) . '<span class="sr">' . h(wx_text($d['code'])) . '</span></td><td class="num">' . ($d['max'] === null ? '' : round((float)$d['max']) . '° / ' . round((float)$d['min']) . '°') . '</td><td class="num">' . ($d['rain'] === null ? '' : ($d['rain'] < 0.5 ? '0' : round((float)$d['rain'])) . ' mm') . '</td><td class="num">' . ($d['wind'] === null ? '' : round((float)$d['wind']) . ' km/h') . '</td></tr>';
         $o .= '</tbody></table><p class="small">Rain in the last 7 days: <b>' . round($past) . ' mm</b> (estimate)</p>';

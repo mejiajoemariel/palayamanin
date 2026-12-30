@@ -6,7 +6,7 @@
   </div><?php endif; ?>
 </div>
 <nav class="tabs no-print" aria-label="Reports">
-  <?php foreach ($views as $k => $label): ?><a href="<?= h(url('report', ['view' => $k] + $filters)) ?>" class="<?= $view === $k ? 'on' : '' ?>"<?= $view === $k ? ' aria-current="page"' : '' ?>><?= $label ?></a><?php endforeach; ?>
+  <?php foreach ($views as $k => $label): ?><a href="<?= h(url('report', ($k === 'seasons' ? [] : ['view' => $k]) + $filters)) ?>" class="<?= $view === $k ? 'on' : '' ?>"<?= $view === $k ? ' aria-current="page"' : '' ?>><?= $label ?></a><?php endforeach; ?>
 </nav>
 <form method="get" class="rfilters no-print"><input type="hidden" name="p" value="report"><input type="hidden" name="view" value="<?= $view ?>">
   <label>Farm or parcel<select name="at" id="r_at" onchange="this.form.submit()"><?= scope_options($scope) ?></select></label>
