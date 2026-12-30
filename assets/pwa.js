@@ -23,6 +23,26 @@
       .then(function (r) { clearTimeout(t); return r; });
   }
 
+  // While a form is being filled in, check the signal ahead of time, so saving does not have to wait for it.
+  var checked = null;
+  function checkAhead() {
+    if (checked && Date.now() - checked.at < 5000) return;
+    var c = checked = { at: Date.now() };
+    c.answer = ping().then(function (p) { if (!p && checked === c) checked = null; return p; });
+  }
+  function signal() {
+    var c = checked; checked = null;
+    if (!c || Date.now() - c.at > 10000 || navigator.onLine === false) return ping();
+    return c.answer.then(function (p) { return p || ping(); });
+  }
+  window.addEventListener('offline', function () { checked = null; });
+
+  // Tells the worker that records changed, so older copies are not shown as current.
+  function changed() { var w = navigator.serviceWorker.controller; if (w) w.postMessage({ type: 'changed' }); }
+  var justSaved = false;
+  try { justSaved = sessionStorage.getItem('palay-saved') === '1'; sessionStorage.removeItem('palay-saved'); } catch (e) {}
+  if (justSaved) changed(); // again now that the server is done, in case a page was loading during the save
+
   // --- Accounts sharing one device ---
   var me = document.body.getAttribute('data-user');
   function sameName(a, b) { return String(a || '').toLowerCase() === String(b || '').toLowerCase(); }
@@ -42,11 +62,33 @@
   if (new URLSearchParams(location.search).has('out')) clearCopies();
   navigator.serviceWorker.register('sw.js').then(function () {
     var list = document.body.getAttribute('data-offline-pages');
-    if (!loggedIn || savedCopy || !list || Date.now() - Number(store('palay-warm') || 0) < 600000) return;
+    if (!loggedIn || savedCopy || !list) return;
+    list = JSON.parse(list);
+    if (Date.now() - Number(store('palay-warm') || 0) < 600000) {
+      if (justSaved) toWorker({ type: 'warm', urls: list.slice(0, 7) }); // after a save, only the main screens, to spare mobile data
+      return;
+    }
     store('palay-warm', String(Date.now()));
-    toWorker({ type: 'warm', urls: JSON.parse(list) });
+    toWorker({ type: 'warm', urls: list });
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
   }).catch(function () {});
+
+  // --- A copy was shown at once and the server has something newer ---
+  var touched = false;
+  document.addEventListener('input', function () { touched = true; });
+  navigator.serviceWorker.addEventListener('message', function (e) {
+    var d = e.data || {};
+    if (d.type === 'flash' && main) {
+      main.insertBefore(new DOMParser().parseFromString(d.html, 'text/html').body.firstChild, main.firstChild);
+      return;
+    }
+    if (d.type !== 'fresher' || touched || document.querySelector('form[data-busy]')) return; // never lose what is being typed
+    var k = 'palay-fresher', now = Date.now(), last = {};
+    try { last = JSON.parse(sessionStorage.getItem(k)) || {}; } catch (err) {}
+    if (last.url === location.href && now - last.at < 30000) return; // never reload over and over
+    try { sessionStorage.setItem(k, JSON.stringify({ url: location.href, at: now })); } catch (err) { return; }
+    location.reload();
+  });
 
   // --- Expenses waiting on this device ---
   function box(mode, fn) {
@@ -98,7 +140,7 @@
         if (!p || !p.in || !sameName(p.user, me)) return;
         return rows.reduce(function (chain, row) {
           return chain.then(function () { return send(row, p.csrf); }).then(function (r) {
-            if (r.ok) { sent++; store('palay-warm', '0'); return drop(row.uuid); }
+            if (r.ok) { sent++; changed(); store('palay-warm', '0'); return drop(row.uuid); }
             row.error = (r.errors || []).join(' ');
             return put(row);
           });
@@ -197,6 +239,12 @@
     }, function () { say(form, 'err', 'This device could not store the expense. Keep this page open and try again with signal.'); });
   }
 
+  if (loggedIn) ['input', 'pointerdown', 'focusin'].forEach(function (n) {
+    document.addEventListener(n, function (e) {
+      var f = e.target.closest && e.target.closest('form');
+      if (f && f.method === 'post' && !f.hasAttribute('data-busy')) checkAhead();
+    });
+  });
   if (loggedIn) document.addEventListener('submit', function (e) {
     var form = e.target;
     if (e.defaultPrevented || form.method !== 'post') return;
@@ -204,10 +252,11 @@
     if (form.hasAttribute('data-busy')) return;
     form.setAttribute('data-busy', '');
     var btn = e.submitter, isLogout = /[?&]p=logout\b/.test(form.action);
-    (isLogout ? clearCopies() : Promise.resolve()).then(ping).then(function (p) {
+    (isLogout ? clearCopies() : Promise.resolve()).then(signal).then(function (p) {
       if (p && ((p.in && sameName(p.user, me)) || isLogout)) {
         form.querySelector('[name="_csrf"]').value = p.csrf; // a saved copy holds an old one
         if (btn && btn.name) form.appendChild(el('input', { type: 'hidden', name: btn.name, value: btn.value, 'data-btn': '' }));
+        if (!isLogout) { changed(); try { sessionStorage.setItem('palay-saved', '1'); } catch (err) {} }
         HTMLFormElement.prototype.submit.call(form);
         return;
       }
