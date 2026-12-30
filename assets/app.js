@@ -87,6 +87,105 @@
   split();
 })();
 
+// Expense form: suggestions for Item and Unit. Anything else can still be typed.
+(function () {
+  var data = document.getElementById('expense-suggestions');
+  if (!data) return;
+  data = JSON.parse(data.textContent);
+  var cat = document.getElementById('category'), item = document.getElementById('item'), unit = document.getElementById('unit');
+  function set(input, value) { input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); }
+  function low(s) { return s.trim().toLowerCase(); }
+
+  // rows(words) gives [{v: value, note: small text}] in the order to show; pick(row) runs after a choice.
+  function combo(input, what, rows, pick) {
+    var list = document.createElement('ul'), at = -1, shown = [], choosing = false;
+    list.className = 'combo-list'; list.id = input.id + '-list'; list.hidden = true;
+    list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', 'Suggestions for ' + what);
+    input.parentNode.appendChild(list);
+    input.setAttribute('role', 'combobox'); input.setAttribute('aria-autocomplete', 'list'); input.setAttribute('aria-controls', list.id);
+    input.setAttribute('aria-expanded', 'false'); input.setAttribute('autocomplete', 'off');
+
+    function close() { list.hidden = true; at = -1; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); }
+    function mark(i) {
+      if (list.children[at]) list.children[at].setAttribute('aria-selected', 'false');
+      at = i;
+      var li = list.children[at];
+      if (!li) { input.removeAttribute('aria-activedescendant'); return; }
+      li.setAttribute('aria-selected', 'true'); input.setAttribute('aria-activedescendant', li.id);
+      if (li.offsetTop < list.scrollTop) list.scrollTop = li.offsetTop;
+      else if (li.offsetTop + li.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = li.offsetTop + li.offsetHeight - list.clientHeight;
+    }
+    function open(typed) {
+      var text = typed ? low(input.value) : '';
+      shown = rows(text ? text.split(/\s+/) : []);
+      if (text && !shown.some(function (r) { return low(r.v) === text; })) shown.push({ v: input.value.trim(), isNew: true });
+      list.textContent = '';
+      shown.forEach(function (r, i) {
+        var li = document.createElement('li');
+        li.id = list.id + '-' + i; li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false');
+        li.textContent = r.isNew ? 'Use "' + r.v + '" as a new ' + what : r.v;
+        if (r.isNew) li.className = 'new';
+        if (r.note) { var s = document.createElement('small'); s.textContent = r.note; li.appendChild(s); }
+        list.appendChild(li);
+      });
+      at = -1; list.scrollTop = 0; list.hidden = !shown.length;
+      input.removeAttribute('aria-activedescendant');
+      input.setAttribute('aria-expanded', String(!list.hidden));
+      if (!typed) setTimeout(room, 350); // after a phone keyboard has opened
+    }
+    // Move the box up when the list would sit behind the keyboard or the bottom menu.
+    function room() {
+      if (list.hidden) return;
+      var v = window.visualViewport, bottom = (v ? v.offsetTop + v.height : window.innerHeight) - 70;
+      if (list.getBoundingClientRect().bottom > bottom) input.parentNode.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+    function choose(i) {
+      var r = shown[i];
+      choosing = true; set(input, r.v); choosing = false;
+      if (pick && !r.isNew) pick(r);
+      close();
+    }
+    input.addEventListener('click', function () { if (list.hidden) open(false); else close(); });
+    input.addEventListener('input', function () { if (!choosing && document.activeElement === input) open(true); });
+    input.addEventListener('blur', close);
+    input.addEventListener('keydown', function (e) {
+      if (e.isComposing) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (list.hidden) open(false);
+        var n = shown.length;
+        if (n) mark(e.key === 'ArrowDown' ? (at + 1) % n : (at <= 0 ? n : at) - 1);
+      } else if (e.key === 'Enter' && !list.hidden && at >= 0) { e.preventDefault(); choose(at); }
+      else if (e.key === 'Escape' && !list.hidden) { e.preventDefault(); close(); }
+    });
+    list.addEventListener('mousedown', function (e) { e.preventDefault(); }); // keep the cursor in the box
+    list.addEventListener('click', function (e) {
+      var li = e.target.closest('li');
+      if (li) choose(Array.prototype.indexOf.call(list.children, li));
+    });
+  }
+
+  function has(text, words) { text = low(text); return words.every(function (w) { return text.indexOf(w) >= 0; }); }
+
+  // Item: the chosen category first. Typing also looks in the other categories, and choosing one of those changes the category.
+  var filled = null; // the unit this form filled in by itself
+  combo(item, 'item', function (words) {
+    var here = [], other = [];
+    data.items.forEach(function (x) {
+      if (!has(x.v, words)) return;
+      if (x.c === cat.value) here.push({ v: x.v, x: x, note: x.last || '' });
+      else if (words.length) other.push({ v: x.v, x: x, note: x.c + (x.last ? ' · ' + x.last : '') });
+    });
+    return here.concat(other);
+  }, function (r) {
+    if (cat.value !== r.x.c) { cat.value = r.x.c; cat.dispatchEvent(new Event('change', { bubbles: true })); }
+    if (!unit.value.trim() || unit.value === filled) { filled = r.x.u; set(unit, r.x.u); }
+  });
+  combo(unit, 'unit', function (words) {
+    return data.units.filter(function (u) { return has(u, words); }).map(function (u) { return { v: u }; });
+  });
+})();
+
 // Monitoring, diary and photos.
 (function () {
   function $(id) { return document.getElementById(id); }

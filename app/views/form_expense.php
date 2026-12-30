@@ -4,14 +4,14 @@
 <form method="post" enctype="multipart/form-data" class="grid2 expense-form"<?= $id ? '' : ' data-new' ?> data-max-mb="<?= h(config('max_upload_mb')) ?>">
   <?= csrf_field() ?>
   <?php if (!$id): ?><input type="hidden" name="client_uuid" value=""><?php endif; ?>
+  <script type="application/json" id="expense-suggestions"><?= json_encode(expense_suggestions(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
   <section class="card form-grid">
     <label>Date<input type="date" name="expense_date" id="expense_date" required value="<?= h($e['expense_date']) ?>"></label>
     <label>Stage<select name="stage" id="stage"><?= opts(STAGES, $e['stage']) ?></select></label>
     <label>Category<select name="category" id="category"><?= opts(CATEGORIES, $e['category']) ?></select></label>
-    <label>Item<input name="item" id="item" required value="<?= h($e['item']) ?>" placeholder="e.g. Urea 46-0-0"></label>
+    <div class="combo"><label for="item">Item</label><input name="item" id="item" required maxlength="160" value="<?= h($e['item']) ?>" placeholder="Choose or type"></div>
     <label>Quantity<input name="qty" id="qty" inputmode="decimal" value="<?= h($e['qty'] !== null && $e['qty'] !== '' ? (float)$e['qty'] : '') ?>"></label>
-    <label>Unit<input name="unit" id="unit" list="units" value="<?= h($e['unit']) ?>" placeholder="bag, liter, day, ha"></label>
-    <datalist id="units"><option value="bag (50 kg)"><option value="kg"><option value="liter"><option value="bottle"><option value="man-day"><option value="ha"><option value="cavan"><option value="hour"></datalist>
+    <div class="combo"><label for="unit">Unit</label><input name="unit" id="unit" maxlength="30" value="<?= h($e['unit']) ?>" placeholder="Choose or type"></div>
     <label>Unit price (₱)<input name="unit_price" id="unit_price" inputmode="decimal" value="<?= h($e['unit_price']) ?>"></label>
     <label>Total (₱)<input name="total" id="total" inputmode="decimal" required value="<?= h($e['total']) ?>"><small>Filled in from quantity × unit price. You can change it.</small></label>
     <label>Supplier<input name="supplier" id="supplier" value="<?= h($e['supplier']) ?>" placeholder="e.g. agrivet store"></label>
