@@ -1,7 +1,7 @@
 // Service worker: makes the app installable and readable without signal.
 // Bump VERSION (and ?v= in app/views/layout.php and offline.html) whenever a file in /assets changes.
 // Forms (POST) never pass through here. assets/pwa.js checks the signal before sending them.
-const VERSION = '8';
+const VERSION = '9';
 const STATIC = 'palay-static-' + VERSION;
 const PAGES = 'palay-pages'; // private farm records; deleted at logout
 const STATIC_FILES = ['offline.html', 'manifest.webmanifest', 'assets/app.css?v=' + VERSION, 'assets/app.js?v=' + VERSION,

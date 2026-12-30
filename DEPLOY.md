@@ -28,4 +28,6 @@ Kept on the server only, never in Git:
 
 **Updating to accounts (open signup):** back up the database first. On the first visit the app adds an owner to every farm, worker and expense, and gives all existing records to the first account, which becomes the admin. Then add `base_url` and `mail_from` to `app/config.php` and test **Forgot password**. Don't go back to an older version once other people have signed up: older versions show everyone's records to every login. To go back, restore the backup too.
 
+**Updating to the dashboard (Phase 4):** back up the database first. The app adds one table and three empty columns on the first visit and changes no record. The server must be able to reach `api.open-meteo.com`, `geocoding-api.open-meteo.com` and `www.gdacs.org` for the weather. Going back to the version before it is safe.
+
 After that, every push to `main` updates the site. Your config and receipts stay as they are.

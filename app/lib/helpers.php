@@ -188,6 +188,7 @@ function age_badge(array $c): string {
 /** Screens the phone keeps for reading without signal (see sw.js). */
 function offline_pages(): array {
     $urls = array_map(fn($p) => url($p), ['dashboard', 'expense_edit', 'tasks', 'cycles', 'quick', 'more', 'expenses', 'workers', 'report', 'farms', 'guide', ...(has_diary() ? ['diary'] : [])]);
+    $urls[] = url('report', ['view' => 'varieties']);
     $current = cycles_list(true);
     if (array_filter($current, 'is_corn')) $urls[] = url('guide', ['crop' => 'corn']);
     foreach (array_slice($current, 0, 6) as $c) {

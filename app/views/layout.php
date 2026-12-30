@@ -9,7 +9,7 @@ $nav = [
     'diary' => ['Diary', 'M6 4h12v16H6zM9 8h6M9 12h6'],
     'expenses' => ['Expenses', 'M4 6h16v12H4zM4 10h16M8 15h3'],
     'workers' => ['Workers', 'M16 19v-1a4 4 0 00-8 0v1M12 11a3 3 0 100-6 3 3 0 000 6z'],
-    'report' => ['Profit', 'M4 19h16M7 16V9m5 7V5m5 11v-4'],
+    'report' => ['Reports', 'M4 19h16M7 16V9m5 7V5m5 11v-4'],
 ];
 $phoneNav = ['dashboard' => $nav['dashboard'], 'cycles' => $nav['cycles'], 'tasks' => $nav['tasks'], 'more' => ['More', 'M5 12h.01M12 12h.01M19 12h.01']];
 $active = match (true) {
@@ -29,7 +29,7 @@ $icon = fn(string $d) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title><?= h($title ? $title . ' · ' : '') ?><?= h(config('app_name')) ?></title>
-<link rel="stylesheet" href="assets/app.css?v=8">
+<link rel="stylesheet" href="assets/app.css?v=9">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="assets/icons/icon-192.png">
@@ -69,7 +69,7 @@ $icon = fn(string $d) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'
   <?php endforeach; ?>
 </nav>
 <?php endif; ?>
-<script src="assets/app.js?v=8"></script>
-<script src="assets/pwa.js?v=8"></script>
+<script src="assets/app.js?v=9"></script>
+<script src="assets/pwa.js?v=9"></script>
 </body>
 </html>
