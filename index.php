@@ -16,7 +16,7 @@ $routes = [
     'expenses' => 'expenses', 'expense_edit' => 'expense_edit', 'receipt' => 'receipt',
     'workers' => 'workers', 'worker_edit' => 'worker_edit', 'slip' => 'slip',
     'report' => 'report', 'tasks' => 'tasks', 'task' => 'task', 'more' => 'more', 'delete' => 'delete', 'quick' => 'quick', 'ping' => 'ping',
-    'diary' => 'diary', 'diary_edit' => 'diary_edit', 'diary_entry' => 'diary_entry', 'photos' => 'photos', 'photo' => 'photo', 'guide' => 'guide',
+    'diary' => 'diary', 'diary_edit' => 'diary_edit', 'diary_entry' => 'diary_entry', 'photos' => 'photos', 'photo' => 'photo', 'guide' => 'guide', 'weather' => 'weather', 'place' => 'place',
 ];
 $public = ['login', 'signup', 'forgot', 'reset', 'setup', 'ping'];
 

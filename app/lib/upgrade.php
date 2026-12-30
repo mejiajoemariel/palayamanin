@@ -51,3 +51,20 @@ function has_corn(): bool {
         return $ok = false;
     }
 }
+
+/** Phase 4 adds a farm location, parcel outlines and the weather store. Until that works, the map shows blocks and there is no weather. */
+function has_map(): bool {
+    static $ok = null;
+    if ($ok !== null) return $ok;
+    $ready = fn() => (bool)val("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'parcels' AND column_name = 'outline'");
+    if ($ready()) return $ok = true;
+    try {
+        q("SELECT GET_LOCK('palay_upgrade', 10)")->fetchAll();
+        if (!$ready()) run_sql_file('migrate-006-dashboard.sql', true);
+        q("SELECT RELEASE_LOCK('palay_upgrade')")->fetchAll();
+        return $ok = $ready();
+    } catch (PDOException $e) {
+        error_log('Dashboard upgrade: ' . $e->getMessage());
+        return $ok = false;
+    }
+}

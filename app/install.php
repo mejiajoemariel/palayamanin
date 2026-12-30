@@ -42,7 +42,7 @@ header('Cache-Control: no-store');
 ?><!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow"><title>Connect the database · Palay Farm Diary</title>
-<link rel="stylesheet" href="assets/app.css?v=8"></head>
+<link rel="stylesheet" href="assets/app.css?v=13"></head>
 <body class="no-nav"><main class="page"><div class="auth"><div class="card">
 <div class="brand big">Palay <span>Farm Diary</span></div>
 <h1>Connect the database</h1>

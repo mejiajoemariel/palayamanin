@@ -33,4 +33,7 @@ require APP_DIR . '/lib/growth.php';
 require APP_DIR . '/lib/corn.php';
 require APP_DIR . '/lib/suggest.php';
 require APP_DIR . '/lib/photos.php';
+require APP_DIR . '/lib/dashboard.php';
+require APP_DIR . '/lib/weather.php';
+require APP_DIR . '/lib/reports.php';
 require APP_DIR . '/views/partials.php';

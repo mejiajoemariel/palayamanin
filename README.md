@@ -1,4 +1,4 @@
-# Palay Farm Diary (Phases 1 to 3, palay and corn)
+# Palay Farm Diary (Phases 1 to 4, palay and corn)
 
 A web app for farmers to track palay and corn production: farms and parcels, crops per season, expenses (with receipts and split bills), workers' harvest shares and cash advances (bale), harvest, sales, payments and profit per hectare.
 
@@ -94,6 +94,17 @@ Open each crop and click **Save** once to build its calendar.
 - **Money**: worker shares, bale, sales and profit work as for palay. Unsold stock, yield and cost per kg are shown per crop, never added together.
 - **Database**: `database/migrate-005-corn.sql` adds columns only, on the first visit after the update. Every crop already saved stays palay. The crop can't be changed once it has checks, diary entries or finished tasks.
 
+## Phase 4: dashboard and reports
+
+- **Choose what to see:** all farms, one farm or one parcel, and the current crops or a past season (view only).
+- **Net income** and **cost per kg** count only harvested crops that have a price. Money spent on crops still growing is shown beside them.
+- **Parcels** are colored by crop stage, with a red or orange edge when something needs attention. To draw a parcel to scale, open **Farms → Edit** and add its corners by phone GPS while walking around it. Without corners it shows as a block sized by its hectares.
+- **Alerts** come from field checks (14 days, water 5 days), open pest problems, pre-harvest intervals, overdue tasks, and the weather.
+- **Weather** needs the farm's location (**Farms → Edit farm**). The forecast is from Open-Meteo and typhoons from GDACS. Only a place rounded to about 11 km is sent. Results are kept for an hour and shared by everyone near that place. The free limit counts per internet address, so if the server is refused, the phone asks Open-Meteo directly and the answer is used for that login only. Warnings start at PAGASA Signal 1 wind (39 km/h), 50 mm of rain in a day, or a tropical cyclone within 1,500 km (these limits are app defaults, in `app/lib/weather.php`). They are not official: the app links to PAGASA.
+- **Open-Meteo is free only for apps without ads or subscriptions**, up to 10,000 calls a day. If the app starts earning money, it needs their paid plan.
+- **Reports** compare seasons, varieties, parcels and costs, for palay and corn apart, with **Download for Excel** and **Print**. Averages are total harvest or money over total hectares.
+- **Database**: `database/migrate-006-dashboard.sql` adds one table and three empty columns on the first visit after the update.
+
 ## Install on a phone and use without signal
 
 Open the site on the phone, log in, then go to **More → Put the app on your home screen**. On iPhone this is Safari's **Share → Add to Home Screen**. Log in once inside the installed app while you have signal.
@@ -120,4 +131,4 @@ Open the site on the phone, log in, then go to **More → Put the app on your ho
 
 ## Planned for later phases
 
-Phase 4: dashboard and reports. Phase 5: Filipino labels.
+Phase 5: Filipino labels.

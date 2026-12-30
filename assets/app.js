@@ -202,7 +202,7 @@
     var g = e.target.closest && e.target.closest('.gpt');
     if (tip) { tip.remove(); tip = null; }
     if (!g) return;
-    var r = g.querySelector('.dot').getBoundingClientRect();
+    var r = g.querySelector('.dot, .mark').getBoundingClientRect();
     tip = document.createElement('div'); tip.className = 'gtip'; tip.textContent = g.getAttribute('data-tip');
     document.body.appendChild(tip);
     var half = tip.offsetWidth / 2 + 6, x = Math.max(half, Math.min(document.documentElement.clientWidth - half, r.left + r.width / 2));
@@ -340,5 +340,92 @@
       if (e.target.hasAttribute('data-close')) dlg.close();
     });
     dlg.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') show(at + 1); if (e.key === 'ArrowLeft') show(at - 1); });
+  }
+})();
+
+// Dashboard weather, farm location and parcel corners.
+(function () {
+  function $(id) { return document.getElementById(id); }
+  function gps(ok, bad) {
+    if (!navigator.geolocation) { bad('This device cannot give its location.'); return; }
+    navigator.geolocation.getCurrentPosition(ok, function (e) { bad(e.code === 1 ? 'Location is blocked for this app. Allow it in the phone settings.' : 'Could not find your spot. Try again in the open.'); },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  }
+
+  // The page opens at once with the last forecast; a newer one is filled in when it arrives.
+  var wx = $('wx-card');
+  if (wx && wx.hasAttribute('data-weather') && !document.querySelector('main[data-saved-copy]')) {
+    var here = wx.getAttribute('data-weather'), json = function (r) { if (!r.ok || r.redirected) throw 0; return r.json(); };
+    var fill = function (r) { wx.innerHTML = r.card; $('wx-alerts').innerHTML = r.alerts; if (r.alerts) $('no-alerts').hidden = true; };
+    fetch(here, { credentials: 'same-origin', cache: 'no-store' }).then(json).then(function (r) {
+      fill(r);
+      // The server could not get these forecasts, so this device asks for them itself.
+      return r.ask.reduce(function (p, a) {
+        return p.then(function () { return fetch(a.url, { credentials: 'omit', referrerPolicy: 'no-referrer' }); }).then(json).then(function (j) {
+          return fetch(here, { method: 'POST', credentials: 'same-origin', body: new URLSearchParams({ _csrf: r.csrf, place: a.place, body: JSON.stringify(j) }) });
+        }).then(json).then(fill).catch(function () {});
+      }, Promise.resolve());
+    }).catch(function () { var p = wx.querySelector('p'); if (p && !wx.querySelector('table')) p.textContent = 'The forecast could not be loaded. Try again in a few minutes.'; });
+  }
+
+  var spot = document.querySelector('[data-spot]');
+  if (spot) {
+    var say = spot.querySelector('[data-say]'), found = spot.querySelector('[data-found]'), clear = spot.querySelector('[data-clear]'), town = $('town');
+    var set = function (lat, lng, text) { $('lat').value = lat; $('lng').value = lng; say.textContent = text; clear.hidden = lat === ''; found.textContent = ''; };
+    clear.hidden = $('lat').value === '';
+    clear.addEventListener('click', function () { set('', '', 'Location removed. Tap Save farm to keep this change.'); });
+    spot.querySelector('[data-here]').addEventListener('click', function () {
+      say.textContent = 'Finding your spot…';
+      gps(function (p) { set(p.coords.latitude.toFixed(6), p.coords.longitude.toFixed(6), 'Location found. Tap Save farm to keep it.'); }, function (t) { say.textContent = t; });
+    });
+    var find = function () {
+      var name = town.value.trim(), full = name.toLowerCase();
+      if (name.length < 3) { say.textContent = 'Type at least 3 letters of the town.'; return; }
+      say.textContent = 'Searching…'; found.textContent = '';
+      fetch('?p=place&q=' + encodeURIComponent(name), { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (list) {
+        say.textContent = list.length ? 'Choose your town:' : 'No town found. Type only the town name, or use the button above at the farm.';
+        list.slice(0, 15).forEach(function (x) {
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'btn small ghost'; b.textContent = x.label;
+          b.addEventListener('click', function () { set(x.lat, x.lng, x.label + ' chosen. Tap Save farm to keep it.'); });
+          found.appendChild(b);
+        });
+      }).catch(function () { say.textContent = 'The search did not work. Try again later, or use the button above at the farm.'; });
+    };
+    spot.querySelector('[data-find]').addEventListener('click', find);
+    town.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); find(); } });
+  }
+
+  var corners = document.querySelector('[data-corners]');
+  if (corners) {
+    var out = $('outline'), msg = corners.querySelector('[data-say]'), svg = corners.querySelector('[data-draw]');
+    var read = function () {
+      return out.value.split(/[\n;]+/).map(function (l) { var m = l.match(/^\s*(-?\d+(?:\.\d+)?)[\s,]+(-?\d+(?:\.\d+)?)\s*$/); return m && [Number(m[1]), Number(m[2])]; }).filter(Boolean);
+    };
+    var draw = function (note) {
+      var p = read(), t = p.length ? p.length + (p.length === 1 ? ' corner' : ' corners') + '.' : 'No corners yet.';
+      svg.toggleAttribute('hidden', p.length < 2); // SVG has no .hidden property
+      if (p.length > 1) {
+        var k = Math.cos(p[0][0] * Math.PI / 180), xs = p.map(function (a) { return (a[1] - p[0][1]) * k; }), ys = p.map(function (a) { return p[0][0] - a[0]; });
+        var x0 = Math.min.apply(null, xs), y0 = Math.min.apply(null, ys), w = Math.max.apply(null, xs) - x0, h = Math.max.apply(null, ys) - y0, f = Math.min(330 / Math.max(w, 1e-6), 170 / Math.max(h, 1e-6));
+        var pts = xs.map(function (x, i) { return [(x - x0) * f + (360 - w * f) / 2, (ys[i] - y0) * f + (200 - h * f) / 2]; });
+        svg.innerHTML = '<polygon class="ph-veg" points="' + pts.map(function (a) { return a[0].toFixed(1) + ',' + a[1].toFixed(1); }).join(' ') + '"/>' + pts.map(function (a) { return '<circle cx="' + a[0].toFixed(1) + '" cy="' + a[1].toFixed(1) + '" r="4"/>'; }).join('');
+        if (p.length > 2) {
+          var s = 0; xs.forEach(function (x, i) { var j = (i + 1) % xs.length; s += x * ys[j] - xs[j] * ys[i]; });
+          t += ' The shape measures about ' + (Math.abs(s) / 2 * 111320 * 110574 / 10000).toFixed(2) + ' ha.';
+        }
+      }
+      msg.textContent = (note ? note + ' ' : '') + t;
+    };
+    corners.querySelector('[data-corner]').addEventListener('click', function () {
+      var b = this; b.disabled = true; msg.textContent = 'Finding your spot. Stand still…';
+      gps(function (p) {
+        b.disabled = false;
+        out.value = (out.value.trim() ? out.value.trim() + '\n' : '') + p.coords.latitude.toFixed(6) + ', ' + p.coords.longitude.toFixed(6);
+        draw('Corner added, within about ' + Math.round(p.coords.accuracy) + ' m.');
+      }, function (t) { b.disabled = false; draw(t); });
+    });
+    corners.querySelector('[data-undo]').addEventListener('click', function () { out.value = out.value.trim().split('\n').slice(0, -1).join('\n'); draw(); });
+    out.addEventListener('input', function () { draw(); });
+    draw();
   }
 })();
