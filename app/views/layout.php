@@ -29,7 +29,7 @@ $icon = fn(string $d) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title><?= h($title ? $title . ' · ' : '') ?><?= h(config('app_name')) ?></title>
-<link rel="stylesheet" href="assets/app.css?v=10">
+<link rel="stylesheet" href="assets/app.css?v=11">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="assets/icons/icon-192.png">
@@ -69,7 +69,7 @@ $icon = fn(string $d) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'
   <?php endforeach; ?>
 </nav>
 <?php endif; ?>
-<script src="assets/app.js?v=10"></script>
-<script src="assets/pwa.js?v=10"></script>
+<script src="assets/app.js?v=11"></script>
+<script src="assets/pwa.js?v=11"></script>
 </body>
 </html>
