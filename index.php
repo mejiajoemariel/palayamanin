@@ -42,6 +42,8 @@ if (!$hasOwner && $page !== 'setup') redirect(url('setup'));
 if (!in_array($page, $public, true) && !current_user()) redirect(url('login'));
 
 check_csrf();
+// Loading in the background must not hold up the screen being opened: one login's pages otherwise wait for each other.
+if (isset($_SERVER['HTTP_X_OFFLINE_WARM']) && !is_post()) { csrf_token(); session_write_close(); }
 if (!has_diary() && in_array($page, ['diary', 'diary_edit', 'diary_entry', 'photos', 'photo'], true)) {
     render('message', ['heading' => 'Diary not ready', 'text' => 'The new diary tables could not be created. Your other records are safe. Import database/migrate-004-phase3.sql in phpMyAdmin, then reload.'], 'Diary not ready');
     exit;
